@@ -37,6 +37,14 @@ export default plugin.defineWindow((ctx) => {
     checking: boolean;
   } = { tag: "loading", attempt: 0, status: null, error: "", check: null, checking: false };
 
+  /**
+   * The HTTP body wraps the payload in an `output` key; RpcAsync returns
+   * the raw body, so unwrap it here (the TUI's client.rpc does it itself).
+   */
+  function unwrap(result: { ok: boolean; json?: unknown; error?: string }): unknown {
+    return (result.json as { output?: unknown } | undefined)?.output;
+  }
+
   function refresh(): void {
     const attempt = state.attempt + 1;
     state = { tag: "loading", attempt, status: state.status, error: "", check: null, checking: false };
@@ -44,9 +52,18 @@ export default plugin.defineWindow((ctx) => {
     task.spawn(async () => {
       const result = await Server.RpcAsync("confluence", "status", {});
       if (state.attempt !== attempt) return;
-      state = result.ok
-        ? { tag: "ready", attempt, status: result.json as ConfluenceStatusView, error: "", check: null, checking: false }
-        : { tag: "error", attempt, status: null, error: result.error ?? "Request failed", check: null, checking: false };
+      const json = unwrap(result) as ConfluenceStatusView | undefined;
+      state =
+        result.ok && json
+          ? { tag: "ready", attempt, status: json, error: "", check: null, checking: false }
+          : {
+              tag: "error",
+              attempt,
+              status: null,
+              error: result.error ?? (result.ok ? "Empty status response" : "Request failed"),
+              check: null,
+              checking: false,
+            };
       changed.Fire();
     });
   }
@@ -59,12 +76,14 @@ export default plugin.defineWindow((ctx) => {
     task.spawn(async () => {
       const result = await Server.RpcAsync("confluence", "check", {});
       if (state.attempt !== attempt) return;
+      const json = unwrap(result) as ConfluenceCheckView | undefined;
       state = {
         ...state,
         checking: false,
-        check: result.ok
-          ? (result.json as ConfluenceCheckView)
-          : { ok: false, error: result.error ?? "Request failed" },
+        check:
+          result.ok && json
+            ? json
+            : { ok: false, error: result.error ?? (result.ok ? "Empty check response" : "Request failed") },
       };
       changed.Fire();
     });
