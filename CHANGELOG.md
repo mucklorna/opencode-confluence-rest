@@ -11,47 +11,47 @@ and the next release PR will pick them up.
 
 ### Bug Fixes
 
-* **gui:** unwrap the output envelope from RpcAsync responses ([e5be938](https://github.com/mucklorna/opencode-confluence-rest/commit/e5be9380d00e1dd708ac4ee4dd63da2195dfe6010912516505f5173792584ea1))
+* **gui:** unwrap the output envelope from RpcAsync responses ([e5be938](https://github.com/mucklorna/opencode-confluence-rest/commit/d743c421dacb5b9e42988fd0699eb427d31d912822c65feb6f6a15a2696180a0))
 
 ## [0.4.1](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.4.0...v0.4.1) (2026-12-23)
 
 
 ### Bug Fixes
 
-* **gui:** self-contained status text for the sandboxed panel ([c68f3bd](https://github.com/mucklorna/opencode-confluence-rest/commit/c68f3bd60b19147160a3e5b80a9443302c34b60802fb8bd4417439c176a754ee))
+* **gui:** self-contained status text for the sandboxed panel ([c68f3bd](https://github.com/mucklorna/opencode-confluence-rest/commit/a8b9a58c9e8026c5651ab5760621c6736d52c290217e05e8a44a17280687ad5f))
 
 ## [0.4.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.3.1...v0.4.0) (2026-12-23)
 
 
 ### Features
 
-* **ui:** share the status wording between the tui and the panel ([c8f7200](https://github.com/mucklorna/opencode-confluence-rest/commit/c8f7200dcbbf48698d05813bafd84083dbd6ccd2f1f2087e8162fcf9d2352554))
+* **ui:** share the status wording between the tui and the panel ([c8f7200](https://github.com/mucklorna/opencode-confluence-rest/commit/f9ee740d385f3da78ee2a0b8653c0989d8ba3e5e2131858466d0ddc4fedfc417))
 
 ## [0.3.1](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.3.0...v0.3.1) (2026-12-23)
 
 
 ### Bug Fixes
 
-* **gui:** tolerate a missing problems field from older server parts ([a48c3eb](https://github.com/mucklorna/opencode-confluence-rest/commit/a48c3eb65b33d0d41a5c90397763b7b946278370b91f0f2989499789f2c96572))
+* **gui:** tolerate a missing problems field from older server parts ([a48c3eb](https://github.com/mucklorna/opencode-confluence-rest/commit/cd7a0da3e0c6d8fb95d21e6fbe8e4345b5941e456d165b4ce4ee1297c23af1de))
 
 ## [0.3.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
 ### Features
 
-* **ui:** add the confluence check command and panel button ([f20880c](https://github.com/mucklorna/opencode-confluence-rest/commit/f20880c5fb16f20ebb6113c20f316ea9e1364d0f6dd61b1af3f0c1c19d773b2c))
+* **ui:** add the confluence check command and panel button ([f20880c](https://github.com/mucklorna/opencode-confluence-rest/commit/59f5e998a9054163957dd6931ac9f26b63d38746f80e25d7a70384353c91b952))
 
 ## [0.2.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.1.0...v0.2.0) (2026-12-23)
 
 
 ### Features
 
-* **ui:** add the /confluence TUI command and the Desktop status panel ([14f7b1a](https://github.com/mucklorna/opencode-confluence-rest/commit/14f7b1addff64e3e97ab7493f7ab743e4c0c5717b48129bb01e7bde408b2c620))
+* **ui:** add the /confluence TUI command and the Desktop status panel ([14f7b1a](https://github.com/mucklorna/opencode-confluence-rest/commit/5af89ae4260e9c648cb0bb58a66ce3ef6b72416fca8f346b12d8879fcefa0bda))
 
 
 ### Bug Fixes
 
-* **ci:** exempt dependabot subjects from the length limit ([f26c0ed](https://github.com/mucklorna/opencode-confluence-rest/commit/f26c0edc4c0bc54a0593f6d6e1db704015bd64d4654c332c1874e8762744e0b2))
+* **ci:** exempt dependabot subjects from the length limit ([f26c0ed](https://github.com/mucklorna/opencode-confluence-rest/commit/82ac32683b603ae62d2f15e7a73e2eb2ffbc1cbe517f12083f29e004d2e46a42))
 
 ## [0.1.0](https://github.com/mucklorna/opencode-confluence-rest/releases/tag/v0.1.0) (2026-12-23)
 
