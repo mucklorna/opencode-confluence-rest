@@ -150,6 +150,29 @@ export function defineConfluencePlugin(overrides: ConfluencePluginOverrides = {}
 
       await ctx.rpc.register(Confluence, {
         status: async () => buildStatus(),
+        check: async () => {
+          const status = buildStatus();
+          if (!status.configured) {
+            return { ok: false, error: status.problems.join("; ") };
+          }
+          try {
+            const user = await client.json<{ type?: string; username?: string }>(
+              "GET",
+              "/rest/api/user/current",
+            );
+            // A rejected token reads as anonymous on instances that allow it.
+            if (user?.type === "anonymous") {
+              return { ok: false, userType: "anonymous", httpStatus: 200, error: "the token was rejected (anonymous)" };
+            }
+            return { ok: true, username: user?.username, userType: user?.type, httpStatus: 200 };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            const httpStatus = Number.isFinite((error as { status?: number })?.status)
+              ? (error as { status?: number }).status
+              : undefined;
+            return { ok: false, httpStatus, error: message };
+          }
+        },
       });
 
       const controller = new AbortController();

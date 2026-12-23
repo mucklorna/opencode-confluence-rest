@@ -70,10 +70,12 @@ dependencies and a per-call `ToolCall`; they never import
 
 ## Status surface
 
-- The server part registers the `confluence` RPC with a single `status`
-  method: configured flag, per-value source (`env` / `loader` / `mixed` /
-  `missing`), the resolved base URL, the read-only flag, the tool count and
-  non-fatal problems. The token never enters the payload.
+- The server part registers the `confluence` RPC with a `status` method
+  (configured flag, per-value source, resolved base URL, read-only flag,
+  tool count, non-fatal problems) and a `check` method (a live
+  `/rest/api/user/current` probe: reachability, the authenticated user's
+  name, the user type, and a rejected-token verdict). Neither carries the
+  token.
 - The TUI part (`src/tui.ts`) exposes the `/confluence` slash command that
   renders the status in a dialog; the GUI part (`gui/`) shows the same data
   in a Desktop side panel with a Refresh button.

@@ -46,7 +46,27 @@ export function formatStatus(status: ConfluenceStatus): string {
   return lines.join("\n");
 }
 
-/** The TUI part definition: the `/confluence` status command. */
+/** Render the live check result into dialog lines. */
+export function formatCheck(check: import("./rpc.ts").ConfluenceCheck, status: ConfluenceStatus): string {
+  const lines: string[] = [];
+  if (!status.configured) {
+    lines.push("Connection: not configured — nothing to check");
+    lines.push(`Problems: ${status.problems.join("; ")}`);
+    return lines.join("\n");
+  }
+  lines.push(`Instance: ${status.baseUrl}`);
+  if (check.ok) {
+    lines.push(`Reachable: yes (HTTP ${check.httpStatus ?? 200})`);
+    lines.push(`User: ${check.username ?? "(unknown)"}`);
+    lines.push(`Token: accepted${check.userType ? ` (type: ${check.userType})` : ""}`);
+  } else {
+    lines.push(`Reachable: ${check.httpStatus !== undefined ? `no (HTTP ${check.httpStatus})` : "no"}`);
+    lines.push(`Error: ${check.error ?? "unknown error"}`);
+  }
+  return lines.join("\n");
+}
+
+/** The TUI part definition: the `/confluence` status and check commands. */
 export default Plugin.define({
   id: "confluence-rest.tui",
   setup(context) {
@@ -81,8 +101,35 @@ export default Plugin.define({
             }
           },
         },
+        {
+          id: "confluence.check",
+          title: "Confluence: check connection",
+          group: "Confluence",
+          palette: true,
+          slash: { name: "confluence-check", aliases: ["confluencecheck"] },
+          enabled: () => true,
+          run: async () => {
+            try {
+              const status = (await confluence.status?.({})) as ConfluenceStatus | undefined;
+              const check = (await confluence.check?.({})) as import("./rpc.ts").ConfluenceCheck | undefined;
+              if (!status || !check) {
+                await context.ui.dialog.alert({
+                  title: "Confluence check",
+                  message: "Check unavailable: the confluence-rest server part is not active.",
+                });
+                return;
+              }
+              await context.ui.dialog.alert({ title: "Confluence check", message: formatCheck(check, status) });
+            } catch (error) {
+              await context.ui.dialog.alert({
+                title: "Confluence check",
+                message: `Check unavailable: ${describeError(error)}`,
+              });
+            }
+          },
+        },
       ],
-      bindings: ["confluence.status"],
+      bindings: ["confluence.status", "confluence.check"],
     }));
   },
 });
