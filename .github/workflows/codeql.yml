@@ -8,6 +8,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    paths:
+      - "src/**"
+      - "gui/**"
+      - "scripts/**"
   schedule:
     # Weekly, Monday morning UTC.
     - cron: "30 4 * * 1"
@@ -15,9 +19,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   analyze:
-    runs-on: ubuntu-latest
+    # Release PRs only bump the version and changelog.
+    if: "!startsWith(github.head_ref, 'release-please--')"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       security-events: write
       contents: read
