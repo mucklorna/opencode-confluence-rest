@@ -7,7 +7,7 @@ inputs:
     required: false
     default: "1.4.x"
   cache:
-    description: Reuse Bun binary and install caches; disable in release workflows
+    description: Reuse Bun binary cache (and the install cache on Linux); disable in release workflows
     required: false
     default: "true"
 
@@ -18,7 +18,9 @@ runs:
       with:
         bun-version: ${{ inputs.bun-version }}
         no-cache: ${{ inputs.cache != 'true' }}
-    - if: inputs.cache == 'true'
+    # Restoring the install cache on Windows takes ~32s due to tar extraction
+    # of many small files, more than the ~15s it saves; keep it Linux-only.
+    - if: inputs.cache == 'true' && runner.os != 'Windows'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.bun/install/cache
