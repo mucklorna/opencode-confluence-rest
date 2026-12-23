@@ -6,6 +6,13 @@ from [Conventional Commits](https://www.conventionalcommits.org): do not edit
 it by hand — write conventional commit subjects (`feat:`, `fix(scope):`, …)
 and the next release PR will pick them up.
 
+## [0.4.2](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.4.1...v0.4.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **gui:** unwrap the output envelope from RpcAsync responses ([e5be938](https://github.com/mucklorna/opencode-confluence-rest/commit/e5be9380d00e1dd708ac4ee4dd63da2195dfe6010912516505f5173792584ea1))
+
 ## [0.4.1](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.4.0...v0.4.1) (2026-12-23)
 
 
