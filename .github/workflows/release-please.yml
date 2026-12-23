@@ -12,11 +12,14 @@ on:
   push:
     branches: [main]
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  actions: write
+permissions: {}
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
 
 jobs:
   release-please:
@@ -28,6 +31,10 @@ jobs:
           release-type: node
       - name: Hand off to the publish pipeline
         if: steps.release.outputs.releases_created == 'true'
+        # The publish workflow triggers itself on the pushed tag; the handoff
+        # step only covers the first release after the trusted-publisher
+        # setup, when the tag event has never run before.
         run: gh workflow run publish.yml --ref "${{ steps.release.outputs.tag_name }}" --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
