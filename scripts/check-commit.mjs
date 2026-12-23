@@ -9,13 +9,15 @@ import { pathToFileURL } from "node:url";
 
 const TYPE = /^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: \S/;
 const GENERATED = /^(Merge |Revert ")/;
+// Dependabot generates its own subjects and cannot follow our limit.
+const DEPENDABOT = /^build\(deps(-dev)?\): bump /;
 const MAX_LENGTH = 72;
 
 /** Return a problem description for the subject, or null when it is fine. */
 export function validateSubject(subject) {
   const line = subject.trimEnd();
   if (!line.trim()) return "the subject is empty";
-  if (GENERATED.test(line)) return null;
+  if (GENERATED.test(line) || DEPENDABOT.test(line)) return null;
   if (!TYPE.test(line)) {
     return 'missing a conventional type prefix like "feat:", "fix(scope):", "chore:"';
   }
