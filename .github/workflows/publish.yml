@@ -57,7 +57,7 @@ jobs:
         run: |
           mkdir dist
           npm pack --pack-destination dist
-          (cd dist && sha256sum *.tgz > SHASUMS256.txt)
+          (cd dist && sha256sum ./*.tgz > SHASUMS256.txt)
           ls dist
 
       - name: Show the published files
