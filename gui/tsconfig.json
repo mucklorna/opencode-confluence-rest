@@ -1,3 +1,8 @@
 {
-  "extends": "@opencode/plugin/gui-experimental/tsconfig.json"
+  "extends": "@opencode/plugin/gui-experimental/tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true
+  },
+  "include": ["init.ts", "../src/status-text.ts"]
 }

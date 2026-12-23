@@ -10,7 +10,8 @@ common operations plus `confluence_api` for any REST endpoint under
 ```text
 src/
   index.ts          # OpenCode adapter: registration, permissions, env-loader values, status RPC
-  rpc.ts            # The confluence RPC contract: names-only status for TUI/GUI/clients
+  rpc.ts            # The confluence RPC contract: names-only status + check for TUI/GUI/clients
+  status-text.ts    # Shared renderers: the same lines for the TUI dialogs and the Desktop panel
   tui.ts            # TUI part: the /confluence slash command and status dialog
   config.ts         # env + env-loader values resolution and base-URL validation
   client.ts         # REST client: JSON, multipart upload, binary download
@@ -76,9 +77,15 @@ dependencies and a per-call `ToolCall`; they never import
   `/rest/api/user/current` probe: reachability, the authenticated user's
   name, the user type, and a rejected-token verdict). Neither carries the
   token.
-- The TUI part (`src/tui.ts`) exposes the `/confluence` slash command that
-  renders the status in a dialog; the GUI part (`gui/`) shows the same data
-  in a Desktop side panel with a Refresh button.
+- `src/status-text.ts` is the single source of truth for the wording: the
+  TUI dialogs and the Desktop panel render the same `Connection` /
+  `Instance` / `Read-only` / `Tools registered` / `Problems` lines, and the
+  check view adds `Reachable` / `User` / `Token` on top. The GUI guards
+  fields an older server part may omit (`problems`), because the two halves
+  update independently.
+- The TUI part (`src/tui.ts`) exposes `/confluence` and `/confluence-check`
+  slash commands; the GUI part (`gui/`) shows the same data in a Desktop
+  side panel with Refresh and Check buttons.
 - `buildStatus()` recomputes on every call, so a session refresh is always
   reflected without extra wiring.
 - The client is created lazily on first use and re-created after every

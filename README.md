@@ -202,14 +202,19 @@ Instance: https://confluence.example.com
 Reachable: yes (HTTP 200)
 User: akonovalov
 Token: accepted (type: known)
+Read-only: no
 ```
 
-The dialog shows where the connection values came from (environment,
+When nothing is configured, the check view explains it instead of probing:
+`Check skipped: nothing to check`.
+
+The dialogs show where the connection values came from (environment,
 env-loader, or both), the resolved instance URL, the read-only flag, and any
-configuration problems. **OpenCode Desktop
-(experimental)**: the "Confluence" panel shows the same status with Refresh
-and Check buttons (default shortcut `mod+alt+c`); enable it in Settings →
-Extensions → Plugins.
+configuration problems. **OpenCode Desktop (experimental)**: the "Confluence"
+panel shows the same lines — `Connection`, `Instance`, `Read-only`,
+`Tools registered`, `Problems` — plus the same live check behind a Check
+button next to Refresh (default shortcut `mod+alt+c`); enable it in
+Settings → Extensions → Plugins.
 
 ## Safety
 

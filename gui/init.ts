@@ -5,14 +5,16 @@
  */
 import plugin from "@opencode/plugin";
 import ui from "@opencode/ui";
+import { statusLines } from "../src/status-text.ts";
+import type { ConfigSource } from "../src/rpc.ts";
 
 interface ConfluenceStatusView {
   configured: boolean;
-  source?: string;
+  source?: ConfigSource;
   baseUrl?: string;
   readOnly: boolean;
   tools: number;
-  problems: string[];
+  problems?: string[];
 }
 
 interface ConfluenceCheckView {
@@ -85,25 +87,25 @@ export default plugin.defineWindow((ctx) => {
           ]);
         }
         const status = state.status;
-        const sourceLabels: Record<string, string> = {
-          env: "environment",
-          loader: "env-loader",
-          mixed: "environment + env-loader",
-          missing: "not set",
-        };
+        const lines = statusLines({
+          configured: status.configured,
+          source: status.source ?? "missing",
+          baseUrl: status.baseUrl,
+          readOnly: status.readOnly,
+          tools: status.tools,
+          problems: status.problems ?? [],
+        });
         const rows = [
-          ui.text(`Connection: ${status.configured ? "configured" : "not configured"}`, { weight: "semibold" }),
-          ui.text(`Values: ${sourceLabels[status.source ?? "missing"] ?? status.source}`, { color: "text-weak" }),
+          ui.text(lines[0] ?? "Connection: unknown", { weight: "semibold" }),
+          ui.text(lines[1] ?? "", { color: "text-weak" }),
+          ui.text(lines[2] ?? "", { color: "text-weak" }),
+          ui.text(lines[3] ?? "", { color: "text-weak" }),
         ];
-        if (status.baseUrl) {
-          rows.push(ui.text(`Instance: ${status.baseUrl}`, { color: "text-weak" }));
-        }
-        rows.push(ui.text(`Read-only: ${status.readOnly ? "yes (CONFLUENCE_READONLY=1)" : "no"}`, { color: "text-weak" }));
-        rows.push(ui.text(`Tools registered: ${status.tools}`, { color: "text-weak" }));
-        // Older server parts (<=0.2.0) do not send `problems`; guard the read.
-        const problems = status.problems ?? [];
-        if (problems.length > 0) {
-          rows.push(ui.text(`Problems: ${problems.join("; ")}`, { color: "status-danger" }));
+        // Older server parts (<=0.2.0) do not send `problems`; statusLines
+        // guards the read and always renders a Problems line.
+        const problemsLine = lines[4] ?? "";
+        if (problemsLine !== "Problems: none") {
+          rows.push(ui.text(problemsLine, { color: "status-danger" }));
         }
         if (state.check) {
           const check = state.check;
