@@ -68,11 +68,11 @@ describe("formatCheck", () => {
   };
 
   test("renders a successful check with the user name", () => {
-    const check: ConfluenceCheck = { ok: true, username: "akonovalov", userType: "known", httpStatus: 200 };
+    const check: ConfluenceCheck = { ok: true, username: "abcuser", userType: "known", httpStatus: 200 };
     const text = formatCheck(check, status);
     expect(text).toContain("Instance: https://x.test");
     expect(text).toContain("Reachable: yes (HTTP 200)");
-    expect(text).toContain("User: akonovalov");
+    expect(text).toContain("User: abcuser");
     expect(text).toContain("Token: accepted (type: known)");
   });
 

@@ -74,14 +74,14 @@ describe("tui part", () => {
   });
 
   test("the check command reports a successful connection", async () => {
-    const check = { ok: true, username: "akonovalov", userType: "known", httpStatus: 200 };
+    const check = { ok: true, username: "abcuser", userType: "known", httpStatus: 200 };
     const { ctx, dialogs, layers } = fakeTuiContext(sample, undefined, check);
     tuiDefault.setup(ctx as never);
     await runCommand({ layers }, "confluence.check");
     expect(dialogs).toHaveLength(1);
     expect(dialogs[0].title).toBe("Confluence check");
     expect(dialogs[0].message).toContain("Reachable: yes (HTTP 200)");
-    expect(dialogs[0].message).toContain("User: akonovalov");
+    expect(dialogs[0].message).toContain("User: abcuser");
     expect(dialogs[0].message).not.toContain("Bearer");
   });
 

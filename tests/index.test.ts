@@ -430,10 +430,10 @@ describe("plugin adapter", () => {
     process.env.CONFLUENCE_TOKEN = "tok";
     try {
       const { ctx, state } = fakeContext();
-      const { client } = fakeClient(() => ({ type: "known", username: "akonovalov" }));
+      const { client } = fakeClient(() => ({ type: "known", username: "abcuser" }));
       await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
       const result = (await state.rpcImpl!.check({})) as any;
-      expect(result).toEqual({ ok: true, username: "akonovalov", userType: "known", httpStatus: 200 });
+      expect(result).toEqual({ ok: true, username: "abcuser", userType: "known", httpStatus: 200 });
     } finally {
       delete process.env.CONFLUENCE_URL;
       delete process.env.CONFLUENCE_TOKEN;
