@@ -1,0 +1,10 @@
+# <type>(<scope>)?: <imperative summary, <=72 chars, no trailing period>
+#
+# Types: feat (minor version), fix (patch), perf, refactor, docs, test,
+#        build, ci, style, revert.
+# The body explains what changed and why — short bullets when there is more
+# than one change. release-please turns these subjects into versions, and CI
+# validates every pushed subject (scripts/check-commit.mjs).
+#
+# The OpenCode co-author trailer is appended automatically by
+# .githooks/prepare-commit-msg; no need to type it.

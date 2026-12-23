@@ -1,0 +1,392 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import defaultPlugin, { defineConfluencePlugin } from "../src/index.ts";
+import type { ConfluenceClient, UploadFile } from "../src/client.ts";
+
+/** Permission assertion input the adapter passes to `ctx.permission.assert`. */
+interface AskInput {
+  sessionID: string;
+  agent?: string;
+  action: string;
+  resources: string[];
+  save?: string[];
+  source?: { type: "tool"; messageID: string; id: string };
+}
+
+/** Fake `event.subscribe` that parks on a promise until `fire()` or abort. */
+function fakeEvents() {
+  let wake: (() => void) | undefined;
+  const fire = () => wake?.();
+  const subscribe = async (opts: { types?: readonly string[]; signal?: AbortSignal }) => ({
+    [Symbol.asyncIterator]: () => ({
+      next: async () => {
+        await new Promise<void>((resolve) => {
+          wake = () => resolve();
+          if (opts?.signal?.aborted) return resolve();
+          opts?.signal?.addEventListener("abort", () => resolve(), { once: true });
+        });
+        if (opts?.signal?.aborted) return { done: true as const, value: undefined };
+        return { done: false as const, value: { type: "session.created", data: { sessionID: "s1" } } };
+      },
+    }),
+  });
+  return { fire, subscribe };
+}
+
+/** Fake plugin context: captures tool registrations, permission asks and values. */
+function fakeContext(options: {
+  values?: unknown;
+  rpcError?: Error;
+  permission?: (input: AskInput) => Promise<void>;
+  failEvents?: boolean;
+} = {}) {
+  const added: any[] = [];
+  const asks: AskInput[] = [];
+  const state = { values: options.values ?? {} };
+  const events = fakeEvents();
+  const failingSubscribe = async (): Promise<never> => {
+    throw new Error("no events here");
+  };
+  const ctx = {
+    tool: {
+      transform: async (fn: (editor: any) => void) => fn({ add: (tool: any) => added.push(tool) }),
+    },
+    rpc: () => ({
+      values: async () => {
+        if (options.rpcError) throw options.rpcError;
+        return state.values;
+      },
+    }),
+    permission: {
+      assert: async (input: AskInput) => {
+        asks.push(input);
+        await options.permission?.(input);
+      },
+    },
+    event: {
+      subscribe: options.failEvents ? failingSubscribe : events.subscribe,
+    },
+  };
+  return { ctx, added, asks, fire: events.fire, setValues: (values: unknown) => (state.values = values) };
+}
+
+function fakeClient(json: (method: string, path: string, options?: any) => unknown = () => ({ ok: true })) {
+  const calls: any[] = [];
+  const client = {
+    config: { baseUrl: "https://x.test", token: "t", readOnly: false },
+    json: async (method: string, path: string, options?: any) => {
+      calls.push({ method, path, options });
+      return json(method, path, options);
+    },
+    upload: async () => ({ id: "a1" }),
+    download: async () => new Uint8Array([1]),
+  } as unknown as ConfluenceClient;
+  return { client, calls };
+}
+
+const callContext = () => ({
+  sessionID: "ses_test",
+  agent: "build",
+  messageID: "msg_1",
+  id: "call_1",
+  signal: new AbortController().signal,
+});
+
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+async function setup(plugin: { setup: (ctx: unknown) => Promise<unknown> }, ctx: unknown) {
+  return plugin.setup(ctx) as Promise<() => Promise<void> | void>;
+}
+
+const findTool = (added: any[], name: string) => {
+  const tool = added.find((t) => t.name === name);
+  if (!tool) throw new Error(`tool ${name} was not registered`);
+  return tool;
+};
+
+describe("plugin adapter", () => {
+  test("registers all 21 tools with JSON Schema inputs", async () => {
+    const { ctx, added } = fakeContext();
+    await setup(defineConfluencePlugin({ resolveClient: () => fakeClient().client }), ctx);
+    expect(added).toHaveLength(21);
+    expect(added.map((t: any) => t.name)).toContain("confluence_api");
+    expect(findTool(added, "confluence_search").input).toMatchObject({ type: "object", required: ["cql"] });
+    expect(findTool(added, "confluence_create_page").input).toMatchObject({
+      type: "object",
+      required: ["spaceKey", "title", "body"],
+    });
+  });
+
+  test("formats JSON results as text content", async () => {
+    const { ctx, added } = fakeContext();
+    await setup(defineConfluencePlugin({ resolveClient: () => fakeClient().client }), ctx);
+    const result = await findTool(added, "confluence_search").execute({ cql: "type=page" }, callContext());
+    expect(result.content).toBe(JSON.stringify({ ok: true }, null, 2));
+  });
+
+  test("renders undefined results as empty text", async () => {
+    const { ctx, added } = fakeContext();
+    await setup(defineConfluencePlugin({ resolveClient: () => fakeClient(() => undefined).client }), ctx);
+    const result = await findTool(added, "confluence_delete_page").execute({ id: "1" }, callContext());
+    expect(result.content).toBe("");
+  });
+
+  test("propagates tool errors as rejections", async () => {
+    const { ctx, added } = fakeContext();
+    await setup(
+      defineConfluencePlugin({
+        resolveClient: () =>
+          fakeClient(() => {
+            throw new Error("boom");
+          }).client,
+      }),
+      ctx,
+    );
+    await expect(findTool(added, "confluence_search").execute({ cql: "x" }, callContext())).rejects.toThrow("boom");
+  });
+
+  test("asserts the confluence permission before a write", async () => {
+    const { ctx, added, asks } = fakeContext();
+    const { client, calls } = fakeClient();
+    await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
+    await findTool(added, "confluence_create_page").execute(
+      { spaceKey: "DOC", title: "T", body: "<p>x</p>" },
+      callContext(),
+    );
+    expect(asks).toHaveLength(1);
+    expect(asks[0]).toMatchObject({
+      sessionID: "ses_test",
+      agent: "build",
+      action: "confluence",
+      resources: ['Create page "T" in space DOC'],
+      save: ['Create page "T" in space DOC'],
+      source: { type: "tool", messageID: "msg_1", id: "call_1" },
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("a denied permission propagates and skips the request", async () => {
+    const { ctx, added, asks } = fakeContext({
+      permission: async () => {
+        throw new Error("the user declined");
+      },
+    });
+    const { client, calls } = fakeClient();
+    await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
+    await expect(
+      findTool(added, "confluence_delete_page").execute({ id: "1" }, callContext()),
+    ).rejects.toThrow(/declined/);
+    expect(calls).toHaveLength(0);
+    expect(asks).toHaveLength(1);
+  });
+
+  test("reads never ask for permission", async () => {
+    const { ctx, added, asks } = fakeContext();
+    await setup(defineConfluencePlugin({ resolveClient: () => fakeClient().client }), ctx);
+    await findTool(added, "confluence_list_spaces").execute({}, callContext());
+    expect(asks).toHaveLength(0);
+  });
+
+  test("passes env-loader values to client creation", async () => {
+    const { ctx, added } = fakeContext({
+      values: { CONFLUENCE_URL: "https://rpc.test", CONFLUENCE_TOKEN: "rpc-tok" },
+    });
+    const seen: Array<Record<string, string>> = [];
+    await setup(
+      defineConfluencePlugin({
+        resolveClient: (values) => {
+          seen.push({ ...values });
+          return fakeClient().client;
+        },
+      }),
+      ctx,
+    );
+    await findTool(added, "confluence_search").execute({ cql: "x" }, callContext());
+    expect(seen).toEqual([{ CONFLUENCE_URL: "https://rpc.test", CONFLUENCE_TOKEN: "rpc-tok" }]);
+  });
+
+  test("degrades to an empty map when the env-loader RPC fails", async () => {
+    const { ctx, added } = fakeContext({ rpcError: new Error("no env-loader") });
+    const seen: Array<Record<string, string>> = [];
+    await setup(
+      defineConfluencePlugin({
+        resolveClient: (values) => {
+          seen.push({ ...values });
+          return fakeClient().client;
+        },
+      }),
+      ctx,
+    );
+    await findTool(added, "confluence_search").execute({ cql: "x" }, callContext());
+    expect(seen).toEqual([{}]);
+  });
+
+  test("degrades to an empty map when the env-loader payload is not an object", async () => {
+    const { ctx, added } = fakeContext({ values: "oops" });
+    const seen: Array<Record<string, string>> = [];
+    await setup(
+      defineConfluencePlugin({
+        resolveClient: (values) => {
+          seen.push({ ...values });
+          return fakeClient().client;
+        },
+      }),
+      ctx,
+    );
+    await findTool(added, "confluence_search").execute({ cql: "x" }, callContext());
+    expect(seen).toEqual([{}]);
+  });
+
+  test("default definition resolves config and uses global fetch on first call", async () => {
+    const { ctx, added } = fakeContext({ rpcError: new Error("no env-loader") });
+    const prev = {
+      url: process.env.CONFLUENCE_URL,
+      token: process.env.CONFLUENCE_TOKEN,
+      readOnly: process.env.CONFLUENCE_READONLY,
+      fetch: globalThis.fetch,
+    };
+    process.env.CONFLUENCE_URL = "https://x.test";
+    process.env.CONFLUENCE_TOKEN = "tok";
+    process.env.CONFLUENCE_READONLY = "0";
+    globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true }), { status: 200 })) as typeof fetch;
+    try {
+      await setup(defaultPlugin, ctx);
+      const result = await findTool(added, "confluence_search").execute({ cql: "x" }, callContext());
+      expect(JSON.parse(result.content as string)).toEqual({ ok: true });
+    } finally {
+      globalThis.fetch = prev.fetch;
+      if (prev.url === undefined) delete process.env.CONFLUENCE_URL;
+      else process.env.CONFLUENCE_URL = prev.url;
+      if (prev.token === undefined) delete process.env.CONFLUENCE_TOKEN;
+      else process.env.CONFLUENCE_TOKEN = prev.token;
+      if (prev.readOnly === undefined) delete process.env.CONFLUENCE_READONLY;
+      else process.env.CONFLUENCE_READONLY = prev.readOnly;
+    }
+  });
+
+  test("session.created re-reads values and re-creates the client", async () => {
+    const { ctx, added, fire, setValues } = fakeContext({
+      values: { CONFLUENCE_URL: "https://one.test", CONFLUENCE_TOKEN: "t1" },
+    });
+    const seen: Array<Record<string, string>> = [];
+    await setup(
+      defineConfluencePlugin({
+        resolveClient: (values) => {
+          seen.push({ ...values });
+          return fakeClient().client;
+        },
+      }),
+      ctx,
+    );
+    await tick();
+    await findTool(added, "confluence_search").execute({ cql: "x" }, callContext());
+    expect(seen).toHaveLength(1);
+
+    setValues({ CONFLUENCE_URL: "https://two.test", CONFLUENCE_TOKEN: "t2" });
+    fire();
+    await tick();
+    await findTool(added, "confluence_search").execute({ cql: "x" }, callContext());
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toEqual({ CONFLUENCE_URL: "https://two.test", CONFLUENCE_TOKEN: "t2" });
+  });
+
+  test("cleanup stops the session watch", async () => {
+    const { ctx, added, fire } = fakeContext({
+      values: { CONFLUENCE_URL: "https://one.test", CONFLUENCE_TOKEN: "t1" },
+    });
+    const clients: ConfluenceClient[] = [];
+    const cleanup = await setup(
+      defineConfluencePlugin({
+        resolveClient: (values) => {
+          void values;
+          const { client } = fakeClient();
+          clients.push(client);
+          return client;
+        },
+      }),
+      ctx,
+    );
+    await tick();
+    await cleanup();
+    fire();
+    await tick();
+    await findTool(added, "confluence_search").execute({ cql: "x" }, callContext());
+    expect(clients).toHaveLength(1);
+  });
+
+  test("warns when the session watch fails", async () => {
+    const { ctx } = fakeContext({ failEvents: true });
+    const original = console.warn;
+    const warnings: string[] = [];
+    console.warn = (message: string) => warnings.push(message);
+    try {
+      await setup(defineConfluencePlugin({ resolveClient: () => fakeClient().client }), ctx);
+      await tick();
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings.some((w) => w.includes("session watch failed"))).toBe(true);
+  });
+
+  test("default file adapters read uploads and write downloads", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "opencode-confluence-index-"));
+    try {
+      const input = join(dir, "a.txt");
+      const output = join(dir, "out.bin");
+      await writeFile(input, "hello");
+      let uploaded: UploadFile | undefined;
+      const client = {
+        config: { baseUrl: "https://x.test", token: "t", readOnly: false },
+        json: async (method: string, path: string) => {
+          if (method === "GET" && path.endsWith("/child/attachment")) return { results: [] };
+          if (method === "GET" && path.endsWith("/content/9")) return { title: "a.txt", _links: { download: "/download/a.txt" } };
+          return { ok: true };
+        },
+        upload: async (_path: string, files: UploadFile[]) => {
+          uploaded = files[0];
+          return { ok: true };
+        },
+        download: async () => new Uint8Array([7, 8]),
+      } as unknown as ConfluenceClient;
+      const { ctx, added, asks } = fakeContext();
+      await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
+
+      const up = await findTool(added, "confluence_upload_attachment").execute(
+        { pageId: "1", filePaths: [input] },
+        callContext(),
+      );
+      expect(up.content).toBeTruthy();
+      expect(uploaded?.filename).toBe("a.txt");
+      expect(new TextDecoder().decode(uploaded?.data)).toBe("hello");
+      expect(asks).toHaveLength(1);
+
+      const down = await findTool(added, "confluence_download_attachment").execute(
+        { attachmentId: "9", outPath: output },
+        callContext(),
+      );
+      expect(down.content).toBeTruthy();
+      expect([...(await readFile(output))]).toEqual([7, 8]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a missing configuration surfaces on the first tool call", async () => {
+    const { ctx, added } = fakeContext({ rpcError: new Error("no env-loader") });
+    const prevUrl = process.env.CONFLUENCE_URL;
+    const prevToken = process.env.CONFLUENCE_TOKEN;
+    delete process.env.CONFLUENCE_URL;
+    delete process.env.CONFLUENCE_TOKEN;
+    try {
+      await setup(defaultPlugin, ctx);
+      await expect(findTool(added, "confluence_search").execute({ cql: "x" }, callContext())).rejects.toThrow(
+        /CONFLUENCE_URL/,
+      );
+    } finally {
+      if (prevUrl !== undefined) process.env.CONFLUENCE_URL = prevUrl;
+      if (prevToken !== undefined) process.env.CONFLUENCE_TOKEN = prevToken;
+    }
+  });
+});

@@ -1,0 +1,28 @@
+# Node / TypeScript
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment files (secrets)
+.env
+.env.*
+!.env.example
+.opencode/.env
+
+# Local artifacts
+release-notes.md
+results.sarif
+debug.jsonl
+
+# OpenCode runtime artifacts
+.opencode/state/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Dev-machine OpenCode config (loads the local plugin)
+opencode.json
+opencode.jsonc
+.remember/

@@ -1,0 +1,26 @@
+#!/bin/sh
+# Append the OpenCode co-author trailer to every commit message in this repo.
+# Enabled per clone with: git config core.hooksPath .githooks
+# (on Linux/macOS also: chmod +x .githooks/prepare-commit-msg)
+
+msg_file="$1"
+source="$2"
+
+# Generated merge and squash messages are left untouched.
+if [ "$source" = "merge" ] || [ "$source" = "squash" ]; then
+  exit 0
+fi
+
+# Never duplicate the trailer (amends re-run this hook).
+if grep -qi "^co-authored-by: opencode <noreply@opencode.ai>" "$msg_file"; then
+  exit 0
+fi
+
+# A trailer must sit after a blank line: end the file with a newline first,
+# then make sure exactly one blank line separates the body from the trailer.
+if [ -s "$msg_file" ]; then
+  [ "$(tail -c 1 "$msg_file" | wc -l)" -eq 0 ] && printf '\n' >> "$msg_file"
+  [ "$(tail -n 1 "$msg_file")" != "" ] && printf '\n' >> "$msg_file"
+fi
+
+printf 'Co-authored-by: opencode <noreply@opencode.ai>\n' >> "$msg_file"
