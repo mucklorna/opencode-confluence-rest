@@ -2,6 +2,7 @@
 #
 # Types: feat (minor version), fix (patch), perf, refactor, docs, test,
 #        build, ci, style, revert.
+# The subject lands in the generated CHANGELOG — write it for users.
 # The body explains what changed and why — short bullets when there is more
 # than one change. release-please turns these subjects into versions, and CI
 # validates every pushed subject (scripts/check-commit.mjs).
