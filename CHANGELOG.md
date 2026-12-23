@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- TUI part: the `/confluence` slash command shows a names-only status dialog
+  (connection state, value sources, instance URL, read-only flag, tool count,
+  problems). The token never reaches the UI.
+- GUI part (experimental): the "Confluence" side panel for OpenCode Desktop
+  (contract 1.22) with the same status and a Refresh button.
+- The `confluence` status RPC for clients and other plugins (`./rpc` export).
+
 ### Changed
 
 - Internal refactor, no behavior change: the shared `idSchema` lives in

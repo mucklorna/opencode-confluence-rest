@@ -16,6 +16,7 @@ import { EnvLoader } from "@mucklorna/opencode-env-loader/rpc";
 import { createClient, type ConfluenceClient } from "./client.ts";
 import { resolveConfig, type LoaderValues } from "./config.ts";
 import { formatResult } from "./format.ts";
+import { Confluence, type ConfigSource, type ConfluenceStatus } from "./rpc.ts";
 import { createTools, type ToolCall } from "./tools/index.ts";
 
 /** Guard the env-loader payload: anything that is not a plain map degrades to `{}`. */
@@ -65,6 +66,41 @@ export function defineConfluencePlugin(overrides: ConfluencePluginOverrides = {}
         return current;
       };
 
+      /**
+       * Names-only status for the RPC, TUI and GUI. Never includes the
+       * token; the URL is the one non-secret piece users need to verify the
+       * instance. Recomputed on every call so a refresh is always live.
+       */
+      const buildStatus = (): ConfluenceStatus => {
+        const fromEnv = (key: string) => (process.env[key]?.trim() || undefined) !== undefined;
+        const fromLoader = (key: string) => (values[key]?.trim() || undefined) !== undefined;
+        const urlSet = fromEnv("CONFLUENCE_URL") || fromLoader("CONFLUENCE_URL");
+        const tokenSet = fromEnv("CONFLUENCE_TOKEN") || fromLoader("CONFLUENCE_TOKEN");
+        const problems: string[] = [];
+        if (!urlSet) problems.push("CONFLUENCE_URL is not set (env or opencode-env-loader)");
+        if (!tokenSet) problems.push("CONFLUENCE_TOKEN is not set (env or opencode-env-loader)");
+
+        const origins = (["CONFLUENCE_URL", "CONFLUENCE_TOKEN"] as const)
+          .map((key) => (fromEnv(key) ? "env" : fromLoader(key) ? "loader" : undefined))
+          .filter((origin) => origin !== undefined);
+        const unique = [...new Set(origins)];
+        const source: ConfigSource =
+          unique.length === 0 ? "missing" : unique.length === 1 ? unique[0]! : "mixed";
+
+        let baseUrl: string | undefined;
+        let readOnly = false;
+        if (urlSet && tokenSet) {
+          try {
+            const config = resolveConfig(process.env, values);
+            baseUrl = config.baseUrl;
+            readOnly = config.readOnly;
+          } catch {
+            problems.push("CONFLUENCE_URL is invalid (must be an http(s) URL without credentials, query or hash)");
+          }
+        }
+        return { configured: urlSet && tokenSet, source, baseUrl, readOnly, tools: tools.length, problems };
+      };
+
       const client: ConfluenceClient = {
         get config() {
           return ensure().config;
@@ -110,6 +146,10 @@ export function defineConfluencePlugin(overrides: ConfluencePluginOverrides = {}
             },
           });
         }
+      });
+
+      await ctx.rpc.register(Confluence, {
+        status: async () => buildStatus(),
       });
 
       const controller = new AbortController();
