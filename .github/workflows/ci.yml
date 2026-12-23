@@ -23,6 +23,7 @@ jobs:
       - run: bun install
       - run: bun test --coverage
       - run: bun run typecheck
+      - run: bun run typecheck:gui
 
   commit-messages:
     runs-on: ubuntu-latest

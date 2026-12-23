@@ -9,7 +9,9 @@ common operations plus `confluence_api` for any REST endpoint under
 
 ```text
 src/
-  index.ts          # OpenCode adapter: registration, permissions, env-loader values
+  index.ts          # OpenCode adapter: registration, permissions, env-loader values, status RPC
+  rpc.ts            # The confluence RPC contract: names-only status for TUI/GUI/clients
+  tui.ts            # TUI part: the /confluence slash command and status dialog
   config.ts         # env + env-loader values resolution and base-URL validation
   client.ts         # REST client: JSON, multipart upload, binary download
   format.ts         # pure helpers: URLs, paths, methods, versions, result formatting
@@ -22,8 +24,11 @@ src/
     attachments.ts  # upload/download
     raw.ts          # confluence_api
     index.ts        # createTools composition
+gui/
+  plugin.toml       # GUI manifest (Desktop contract 1.22, experimental)
+  init.ts           # The Confluence side panel
 tests/
-  *.test.ts         # unit tests for config, format, client, tools and the adapter
+  *.test.ts         # unit tests for config, format, client, tools, rpc, tui and the adapter
   helpers.ts        # fake client/deps for tool tests
 ```
 
@@ -62,6 +67,18 @@ dependencies and a per-call `ToolCall`; they never import
 - `loadValuesSafe()` prefers the env-loader `values` RPC; any failure (plugin
   missing, RPC error, payload that is not a plain map) degrades to `{}`. The
   process environment still wins in `resolveConfig`.
+
+## Status surface
+
+- The server part registers the `confluence` RPC with a single `status`
+  method: configured flag, per-value source (`env` / `loader` / `mixed` /
+  `missing`), the resolved base URL, the read-only flag, the tool count and
+  non-fatal problems. The token never enters the payload.
+- The TUI part (`src/tui.ts`) exposes the `/confluence` slash command that
+  renders the status in a dialog; the GUI part (`gui/`) shows the same data
+  in a Desktop side panel with a Refresh button.
+- `buildStatus()` recomputes on every call, so a session refresh is always
+  reflected without extra wiring.
 - The client is created lazily on first use and re-created after every
   `session.created` (the same cadence env-loader refreshes its values). A
   failed resolution is not cached: a missing configuration surfaces on every

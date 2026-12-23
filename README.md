@@ -41,6 +41,7 @@ under `/rest/api`.
 - [Configuration](#configuration)
 - [Permissions](#permissions)
 - [Tools](#tools)
+- [The `/confluence` dialog](#the-confluence-dialog)
 - [Safety](#safety)
 - [Known limitations](#known-limitations)
 - [Develop](#develop)
@@ -178,6 +179,26 @@ still work and still prompt.
 
 Page bodies use Confluence **storage format** (XHTML), not Markdown.
 
+## The `/confluence` dialog
+
+In the TUI, `/confluence` (also in the palette) opens a names-only status
+dialog:
+
+```text
+Connection: configured (environment + env-loader)
+Instance: https://confluence.example.com
+Read-only: no
+Tools registered: 21
+Problems: none
+```
+
+The dialog shows where the connection values came from (environment,
+env-loader, or both), the resolved instance URL, the read-only flag, and any
+configuration problems. The token never appears anywhere. **OpenCode Desktop
+(experimental)**: the "Confluence" panel shows the same status with a Refresh
+button (default shortcut `mod+alt+c`); enable it in Settings → Extensions →
+Plugins.
+
 ## Safety
 
 - Every Confluence write and every local download goes through the session's
@@ -219,7 +240,7 @@ Page bodies use Confluence **storage format** (XHTML), not Markdown.
 
 ```bash
 bun install
-bun run check      # bun test + tsc --noEmit
+bun run check      # bun test + tsc --noEmit (src) + tsc --noEmit -p gui
 bun run test:coverage
 ```
 
@@ -229,7 +250,10 @@ bun run test:coverage
 | `src/config.ts` | Environment and env-loader value resolution |
 | `src/client.ts` | REST client: the only HTTP speaker |
 | `src/tools/` | The 21 tool definitions and the write policy |
-| `src/index.ts` | OpenCode adapter: registration, permissions, values |
+| `src/index.ts` | Server part: registration, permissions, values, status RPC |
+| `src/rpc.ts` | The `confluence` RPC contract shared with clients |
+| `src/tui.ts` | TUI part: the `/confluence` status command |
+| `gui/` | GUI part (OpenCode Desktop, experimental contract 1.22) |
 | `tests/` | Bun tests for every module |
 
 CI runs the same checks on GitHub Actions with Bun (`.github/workflows/ci.yml`).

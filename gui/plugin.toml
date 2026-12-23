@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "confluence-rest"
+name = "Confluence"
+version = "1.0.0"
+contract = "1.22"
+entry = "init.ts"
+description = "Show the Confluence connection status the confluence-rest plugin resolved for this location"
+capabilities = ["server-rpc"]

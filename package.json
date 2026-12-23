@@ -30,19 +30,24 @@
   ],
   "files": [
     "src",
+    "gui",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
     "SECURITY.md"
   ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts",
+    "./tui": "./src/tui.ts",
+    "./gui-experimental": "./gui/plugin.toml"
   },
   "scripts": {
     "test": "bun test",
     "test:coverage": "bun test --coverage",
     "typecheck": "tsc --noEmit",
-    "check": "bun test && tsc --noEmit",
+    "typecheck:gui": "tsc --noEmit -p gui",
+    "check": "bun test && tsc --noEmit && tsc --noEmit -p gui",
     "release-notes": "node scripts/release-notes.mjs"
   },
   "dependencies": {
@@ -50,6 +55,7 @@
     "@opencode/plugin": "^2.6.7"
   },
   "devDependencies": {
+    "@opencode/ui": "^2.6.7",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2"
   }

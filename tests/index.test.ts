@@ -44,7 +44,9 @@ function fakeContext(options: {
 } = {}) {
   const added: any[] = [];
   const asks: AskInput[] = [];
-  const state = { values: options.values ?? {} };
+  const state: { values: unknown; rpcImpl?: Record<string, (...args: any[]) => Promise<unknown>> } = {
+    values: options.values ?? {},
+  };
   const events = fakeEvents();
   const failingSubscribe = async (): Promise<never> => {
     throw new Error("no events here");
@@ -53,12 +55,20 @@ function fakeContext(options: {
     tool: {
       transform: async (fn: (editor: any) => void) => fn({ add: (tool: any) => added.push(tool) }),
     },
-    rpc: () => ({
-      values: async () => {
-        if (options.rpcError) throw options.rpcError;
-        return state.values;
+    rpc: Object.assign(
+      () => ({
+        values: async () => {
+          if (options.rpcError) throw options.rpcError;
+          return state.values;
+        },
+      }),
+      {
+        register: async (_definition: unknown, impl: Record<string, (...args: any[]) => Promise<unknown>>) => {
+          state.rpcImpl = impl;
+          return { dispose: async () => {} };
+        },
       },
-    }),
+    ),
     permission: {
       assert: async (input: AskInput) => {
         asks.push(input);
@@ -69,7 +79,7 @@ function fakeContext(options: {
       subscribe: options.failEvents ? failingSubscribe : events.subscribe,
     },
   };
-  return { ctx, added, asks, fire: events.fire, setValues: (values: unknown) => (state.values = values) };
+  return { ctx, added, asks, fire: events.fire, setValues: (values: unknown) => (state.values = values), state };
 }
 
 function fakeClient(json: (method: string, path: string, options?: any) => unknown = () => ({ ok: true })) {
@@ -387,6 +397,91 @@ describe("plugin adapter", () => {
     } finally {
       if (prevUrl !== undefined) process.env.CONFLUENCE_URL = prevUrl;
       if (prevToken !== undefined) process.env.CONFLUENCE_TOKEN = prevToken;
+    }
+  });
+
+  test("registers the status rpc and reports a live configuration", async () => {
+    process.env.CONFLUENCE_URL = "https://rpc-status.test/confluence/";
+    process.env.CONFLUENCE_TOKEN = "tok";
+    process.env.CONFLUENCE_READONLY = "1";
+    try {
+      const { ctx, state } = fakeContext({
+        values: { CONFLUENCE_URL: "https://rpc-status.test/confluence", CONFLUENCE_TOKEN: "tok" },
+      });
+      await setup(defineConfluencePlugin({ resolveClient: () => fakeClient().client }), ctx);
+      const status = (await state.rpcImpl!.status({})) as any;
+      expect(status.configured).toBe(true);
+      // The environment wins per key, so everything comes from the env.
+      expect(status.source).toBe("env");
+      expect(status.baseUrl).toBe("https://rpc-status.test/confluence");
+      expect(status.readOnly).toBe(true);
+      expect(status.tools).toBe(21);
+      expect(status.problems).toEqual([]);
+      expect(JSON.stringify(status)).not.toContain("tok");
+    } finally {
+      delete process.env.CONFLUENCE_URL;
+      delete process.env.CONFLUENCE_TOKEN;
+      delete process.env.CONFLUENCE_READONLY;
+    }
+  });
+
+  test("status reports a mixed source when the keys come from different places", async () => {
+    process.env.CONFLUENCE_URL = "https://env.test";
+    delete process.env.CONFLUENCE_TOKEN;
+    try {
+      const { ctx, state } = fakeContext({ values: { CONFLUENCE_TOKEN: "loader-tok" } });
+      await setup(defineConfluencePlugin({ resolveClient: () => fakeClient().client }), ctx);
+      const status = (await state.rpcImpl!.status({})) as any;
+      expect(status.configured).toBe(true);
+      expect(status.source).toBe("mixed");
+      expect(status.baseUrl).toBe("https://env.test");
+    } finally {
+      delete process.env.CONFLUENCE_URL;
+    }
+  });
+
+  test("status reports missing values and never leaks them", async () => {
+    const prevUrl = process.env.CONFLUENCE_URL;
+    const prevToken = process.env.CONFLUENCE_TOKEN;
+    delete process.env.CONFLUENCE_URL;
+    delete process.env.CONFLUENCE_TOKEN;
+    try {
+      const { ctx, state } = fakeContext({ rpcError: new Error("no env-loader") });
+      await setup(defaultPlugin, ctx);
+      const status = (await state.rpcImpl!.status({})) as any;
+      expect(status.configured).toBe(false);
+      expect(status.source).toBe("missing");
+      expect(status.baseUrl).toBeUndefined();
+      expect(status.problems).toHaveLength(2);
+      expect(JSON.stringify(status)).not.toContain("secret");
+    } finally {
+      if (prevUrl !== undefined) process.env.CONFLUENCE_URL = prevUrl;
+      if (prevToken !== undefined) process.env.CONFLUENCE_TOKEN = prevToken;
+    }
+  });
+
+  test("status reflects refreshed values after session.created", async () => {
+    const { ctx, state, fire } = fakeContext({ values: {} });
+    process.env.CONFLUENCE_URL = "https://first.test";
+    process.env.CONFLUENCE_TOKEN = "tok";
+    try {
+      await setup(defaultPlugin, ctx);
+      const before = (await state.rpcImpl!.status({})) as any;
+      expect(before.baseUrl).toBe("https://first.test");
+      expect(before.source).toBe("env");
+
+      // The env values disappear; the loader map takes over on refresh.
+      delete process.env.CONFLUENCE_URL;
+      state.values = { CONFLUENCE_URL: "https://second.test", CONFLUENCE_TOKEN: "tok" };
+      fire();
+      await tick();
+      const after = (await state.rpcImpl!.status({})) as any;
+      expect(after.baseUrl).toBe("https://second.test");
+      // The token still comes from the env, the URL now comes from the loader.
+      expect(after.source).toBe("mixed");
+    } finally {
+      delete process.env.CONFLUENCE_URL;
+      delete process.env.CONFLUENCE_TOKEN;
     }
   });
 });
