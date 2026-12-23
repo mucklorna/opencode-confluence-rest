@@ -5,6 +5,9 @@
   "type": "module",
   "license": "MIT",
   "author": "mucklorna",
+  "engines": {
+    "bun": ">=1.4"
+  },
   "publishConfig": {
     "access": "public"
   },
