@@ -200,7 +200,7 @@ token itself:
 ```text
 Instance: https://confluence.example.com
 Reachable: yes (HTTP 200)
-User: akonovalov
+User: abcuser
 Token: accepted (type: known)
 Read-only: no
 ```
