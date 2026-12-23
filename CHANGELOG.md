@@ -6,6 +6,14 @@ from [Conventional Commits](https://www.conventionalcommits.org): do not edit
 it by hand — write conventional commit subjects (`feat:`, `fix(scope):`, …)
 and the next release PR will pick them up.
 
+## [0.4.3](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.4.2...v0.4.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* apply OpenCode plugin requirements and GitHub recommendations ([3afaf07](https://github.com/mucklorna/opencode-confluence-rest/commit/3afaf0796117c2c6bc794dde2421bd8114ed382d87eadbae12cf153a53f9278f))
+* **ci:** quote the tgz glob for shellcheck in publish ([9b46d88](https://github.com/mucklorna/opencode-confluence-rest/commit/9b46d8846609e48a9df971ded055c68d20eb5083dccfa642b464037cbd116062))
+
 ## [0.4.2](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.4.1...v0.4.2) (2026-12-23)
 
 
