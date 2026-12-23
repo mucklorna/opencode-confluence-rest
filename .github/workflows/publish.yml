@@ -16,9 +16,16 @@ on:
 permissions:
   contents: read
 
+# A tag push and the release-please handoff can address the same tag; run
+# them one at a time so signing and release uploads never race.
+concurrency:
+  group: publish-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
@@ -30,14 +37,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      # Release workflow: never read the Actions cache (cache poisoning).
+      - uses: ./.github/actions/setup-bun # zizmor: ignore[self-repository]
         with:
-          bun-version: latest
-          # Release workflow: never read the Actions cache (cache poisoning).
-          no-cache: true
-      - run: bun install
+          cache: false
       - run: bun test --coverage
-      - run: bun run typecheck
+      - run: bun run typecheck && bun run typecheck:gui
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -59,9 +64,6 @@ jobs:
           npm pack --pack-destination dist
           (cd dist && sha256sum ./*.tgz > SHASUMS256.txt)
           ls dist
-
-      - name: Show the published files
-        run: npm pack --dry-run
 
       - name: Publish to npm
         # Re-running the workflow for an already-published tag must still
