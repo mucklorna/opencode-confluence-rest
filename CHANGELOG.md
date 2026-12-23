@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.1.0...v0.2.0) (2026-12-23)
+
+
+### Features
+
+* **ui:** add the /confluence TUI command and the Desktop status panel ([14f7b1a](https://github.com/mucklorna/opencode-confluence-rest/commit/14f7b1addff64e3e97ab7493f7ab743e4c0c5717b48129bb01e7bde408b2c620))
+
+
+### Bug Fixes
+
+* **ci:** exempt dependabot subjects from the length limit ([f26c0ed](https://github.com/mucklorna/opencode-confluence-rest/commit/f26c0edc4c0bc54a0593f6d6e1db704015bd64d4654c332c1874e8762744e0b2))
+
 ## [Unreleased]
 
 ### Added
