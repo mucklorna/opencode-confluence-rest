@@ -6,6 +6,13 @@ from [Conventional Commits](https://www.conventionalcommits.org): do not edit
 it by hand — write conventional commit subjects (`feat:`, `fix(scope):`, …)
 and the next release PR will pick them up.
 
+## [0.3.1](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.3.0...v0.3.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **gui:** tolerate a missing problems field from older server parts ([a48c3eb](https://github.com/mucklorna/opencode-confluence-rest/commit/a48c3eb65b33d0d41a5c90397763b7b946278370b91f0f2989499789f2c96572))
+
 ## [0.3.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
