@@ -100,8 +100,10 @@ export default plugin.defineWindow((ctx) => {
         }
         rows.push(ui.text(`Read-only: ${status.readOnly ? "yes (CONFLUENCE_READONLY=1)" : "no"}`, { color: "text-weak" }));
         rows.push(ui.text(`Tools registered: ${status.tools}`, { color: "text-weak" }));
-        if (status.problems.length > 0) {
-          rows.push(ui.text(`Problems: ${status.problems.join("; ")}`, { color: "status-danger" }));
+        // Older server parts (<=0.2.0) do not send `problems`; guard the read.
+        const problems = status.problems ?? [];
+        if (problems.length > 0) {
+          rows.push(ui.text(`Problems: ${problems.join("; ")}`, { color: "status-danger" }));
         }
         if (state.check) {
           const check = state.check;
