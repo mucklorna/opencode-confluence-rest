@@ -4,7 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![OpenCode plugin](https://img.shields.io/badge/opencode-plugin-blue)](https://opencode.ai/docs/plugins/)
 [![npm version](https://img.shields.io/npm/v/@mucklorna/opencode-confluence-rest)](https://www.npmjs.com/package/@mucklorna/opencode-confluence-rest)
-[![OpenSSF Scorecard](https://api.scorecard.dev/badge/github.com/mucklorna/opencode-confluence-rest)](https://scorecard.dev/viewer/?uri=github.com%2Fmucklorna%2Fopencode-confluence-rest)
+[![zizmor](https://img.shields.io/badge/zizmor-workflows%20audited-blue)](.github/workflows/zizmor.yml)
+[![actionlint](https://img.shields.io/badge/actionlint-workflows%20linted-blue)](.github/workflows/actionlint.yml)
 [![Tests](https://img.shields.io/badge/tests-99%20passing-brightgreen)](tests)
 [![Coverage](https://img.shields.io/badge/coverage-100%25%20lines-brightgreen)](bunfig.toml)
 [![Runtime: Bun >=1.4](https://img.shields.io/badge/runtime-Bun%20%3E%3D1.4-black?logo=bun&logoColor=white)](https://bun.sh)
@@ -275,6 +276,8 @@ bun run test:coverage
 | `tests/` | Bun tests for every module |
 
 CI runs the same checks on GitHub Actions with Bun (`.github/workflows/ci.yml`).
+Workflow security is covered by zizmor (`.github/workflows/zizmor.yml`, SARIF in
+code scanning) and actionlint (`.github/workflows/actionlint.yml`).
 Releases run through [release-please](https://github.com/googleapis/release-please-action):
 merging its release PR tags the version and dispatches the publish workflow,
 which verifies the tag, publishes the npm package (Trusted Publishing with an
