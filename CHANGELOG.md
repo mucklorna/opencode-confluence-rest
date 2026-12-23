@@ -6,6 +6,13 @@ from [Conventional Commits](https://www.conventionalcommits.org): do not edit
 it by hand — write conventional commit subjects (`feat:`, `fix(scope):`, …)
 and the next release PR will pick them up.
 
+## [0.3.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **ui:** add the confluence check command and panel button ([f20880c](https://github.com/mucklorna/opencode-confluence-rest/commit/f20880c5fb16f20ebb6113c20f316ea9e1364d0f6dd61b1af3f0c1c19d773b2c))
+
 ## [0.2.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.1.0...v0.2.0) (2026-12-23)
 
 
