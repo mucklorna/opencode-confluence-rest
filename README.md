@@ -192,12 +192,24 @@ Tools registered: 21
 Problems: none
 ```
 
+`/confluence-check` runs the same check the agent's tools would: it calls
+`/rest/api/user/current` and shows whether the instance is reachable and the
+token is accepted, with the authenticated user's name — still without the
+token itself:
+
+```text
+Instance: https://confluence.example.com
+Reachable: yes (HTTP 200)
+User: akonovalov
+Token: accepted (type: known)
+```
+
 The dialog shows where the connection values came from (environment,
 env-loader, or both), the resolved instance URL, the read-only flag, and any
-configuration problems. The token never appears anywhere. **OpenCode Desktop
-(experimental)**: the "Confluence" panel shows the same status with a Refresh
-button (default shortcut `mod+alt+c`); enable it in Settings → Extensions →
-Plugins.
+configuration problems. **OpenCode Desktop
+(experimental)**: the "Confluence" panel shows the same status with Refresh
+and Check buttons (default shortcut `mod+alt+c`); enable it in Settings →
+Extensions → Plugins.
 
 ## Safety
 

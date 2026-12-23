@@ -425,6 +425,62 @@ describe("plugin adapter", () => {
     }
   });
 
+  test("check reports the authenticated user on success", async () => {
+    process.env.CONFLUENCE_URL = "https://check.test";
+    process.env.CONFLUENCE_TOKEN = "tok";
+    try {
+      const { ctx, state } = fakeContext();
+      const { client } = fakeClient(() => ({ type: "known", username: "akonovalov" }));
+      await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
+      const result = (await state.rpcImpl!.check({})) as any;
+      expect(result).toEqual({ ok: true, username: "akonovalov", userType: "known", httpStatus: 200 });
+    } finally {
+      delete process.env.CONFLUENCE_URL;
+      delete process.env.CONFLUENCE_TOKEN;
+    }
+  });
+
+  test("check reports a rejected token as anonymous", async () => {
+    process.env.CONFLUENCE_URL = "https://check.test";
+    process.env.CONFLUENCE_TOKEN = "bad-tok";
+    try {
+      const { ctx, state } = fakeContext();
+      const { client } = fakeClient(() => ({ type: "anonymous" }));
+      await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
+      const result = (await state.rpcImpl!.check({})) as any;
+      expect(result.ok).toBe(false);
+      expect(result.userType).toBe("anonymous");
+      expect(result.error).toContain("rejected");
+    } finally {
+      delete process.env.CONFLUENCE_URL;
+      delete process.env.CONFLUENCE_TOKEN;
+    }
+  });
+
+  test("check maps network and http failures and reports an unconfigured state", async () => {
+    const { ctx, state } = fakeContext({ rpcError: new Error("no env-loader") });
+    const failing = fakeClient(() => {
+      throw new Error("fetch failed");
+    });
+    await setup(defineConfluencePlugin({ resolveClient: () => failing.client }), ctx);
+    delete process.env.CONFLUENCE_URL;
+    delete process.env.CONFLUENCE_TOKEN;
+    const unconfigured = (await state.rpcImpl!.check({})) as any;
+    expect(unconfigured.ok).toBe(false);
+    expect(unconfigured.error).toContain("CONFLUENCE_URL");
+
+    process.env.CONFLUENCE_URL = "https://check.test";
+    process.env.CONFLUENCE_TOKEN = "tok";
+    try {
+      const reconfigured = (await state.rpcImpl!.check({})) as any;
+      expect(reconfigured.ok).toBe(false);
+      expect(reconfigured.error).toContain("fetch failed");
+    } finally {
+      delete process.env.CONFLUENCE_URL;
+      delete process.env.CONFLUENCE_TOKEN;
+    }
+  });
+
   test("status reports a mixed source when the keys come from different places", async () => {
     process.env.CONFLUENCE_URL = "https://env.test";
     delete process.env.CONFLUENCE_TOKEN;

@@ -15,6 +15,14 @@ interface ConfluenceStatusView {
   problems: string[];
 }
 
+interface ConfluenceCheckView {
+  ok: boolean;
+  username?: string;
+  userType?: string;
+  httpStatus?: number;
+  error?: string;
+}
+
 export default plugin.defineWindow((ctx) => {
   const Server = ctx.GetService("Server");
   const Layout = ctx.GetService("Layout");
@@ -24,18 +32,39 @@ export default plugin.defineWindow((ctx) => {
     attempt: number;
     status: ConfluenceStatusView | null;
     error: string;
-  } = { tag: "loading", attempt: 0, status: null, error: "" };
+    check: ConfluenceCheckView | null;
+    checking: boolean;
+  } = { tag: "loading", attempt: 0, status: null, error: "", check: null, checking: false };
 
   function refresh(): void {
     const attempt = state.attempt + 1;
-    state = { tag: "loading", attempt, status: state.status, error: "" };
+    state = { tag: "loading", attempt, status: state.status, error: "", check: null, checking: false };
     changed.Fire();
     task.spawn(async () => {
       const result = await Server.RpcAsync("confluence", "status", {});
       if (state.attempt !== attempt) return;
       state = result.ok
-        ? { tag: "ready", attempt, status: result.json as ConfluenceStatusView, error: "" }
-        : { tag: "error", attempt, status: null, error: result.error ?? "Request failed" };
+        ? { tag: "ready", attempt, status: result.json as ConfluenceStatusView, error: "", check: null, checking: false }
+        : { tag: "error", attempt, status: null, error: result.error ?? "Request failed", check: null, checking: false };
+      changed.Fire();
+    });
+  }
+
+  function runCheck(): void {
+    if (state.checking) return;
+    const attempt = state.attempt;
+    state = { ...state, checking: true, check: null };
+    changed.Fire();
+    task.spawn(async () => {
+      const result = await Server.RpcAsync("confluence", "check", {});
+      if (state.attempt !== attempt) return;
+      state = {
+        ...state,
+        checking: false,
+        check: result.ok
+          ? (result.json as ConfluenceCheckView)
+          : { ok: false, error: result.error ?? "Request failed" },
+      };
       changed.Fire();
     });
   }
@@ -74,7 +103,34 @@ export default plugin.defineWindow((ctx) => {
         if (status.problems.length > 0) {
           rows.push(ui.text(`Problems: ${status.problems.join("; ")}`, { color: "status-danger" }));
         }
-        rows.push(ui.button({ text: "Refresh", size: "small", onPress: view.Handler(() => refresh()) }));
+        if (state.check) {
+          const check = state.check;
+          if (check.ok) {
+            rows.push(ui.text(`Reachable: yes (HTTP ${check.httpStatus ?? 200})`, { color: "status-success" }));
+            rows.push(ui.text(`User: ${check.username ?? "(unknown)"}`, { color: "text-weak" }));
+          } else {
+            rows.push(
+              ui.text(
+                `Reachable: ${check.httpStatus !== undefined ? `no (HTTP ${check.httpStatus})` : "no"}`,
+                { color: "status-danger" },
+              ),
+            );
+            rows.push(ui.text(`Error: ${check.error ?? "unknown error"}`, { color: "status-danger" }));
+          }
+        } else if (state.checking) {
+          rows.push(ui.text("Checking…", { color: "text-weak" }));
+        }
+        rows.push(
+          ui.row({ gap: 8 }, [
+            ui.button({ text: "Refresh", size: "small", onPress: view.Handler(() => refresh()) }),
+            ui.button({
+              text: "Check",
+              size: "small",
+              disabled: state.checking || !status.configured,
+              onPress: view.Handler(() => runCheck()),
+            }),
+          ]),
+        );
         return ui.col({ pad: 16, gap: 8, fill: "bg-base" }, rows);
       }),
   });

@@ -21,6 +21,17 @@ export type ConfluenceStatus = {
   readonly problems: readonly string[];
 };
 
+/** Live reachability check: what `/user/current` answered, without values. */
+export type ConfluenceCheck = {
+  readonly ok: boolean;
+  /** The authenticated username, or undefined when the token was rejected. */
+  readonly username?: string;
+  /** "known" on success, "anonymous" on a rejected token, undefined offline. */
+  readonly userType?: string;
+  readonly httpStatus?: number;
+  readonly error?: string;
+};
+
 const statusSchema = {
   type: "object",
   properties: {
@@ -35,6 +46,19 @@ const statusSchema = {
   additionalProperties: false,
 } as const;
 
+const checkSchema = {
+  type: "object",
+  properties: {
+    ok: { type: "boolean" },
+    username: { type: "string" },
+    userType: { type: "string" },
+    httpStatus: { type: "number" },
+    error: { type: "string" },
+  },
+  required: ["ok"],
+  additionalProperties: false,
+} as const;
+
 const emptyInput = { type: "object", additionalProperties: false } as const;
 
 /** RPC methods exposed by the server part. */
@@ -42,6 +66,7 @@ export const Confluence = Rpc.define({
   id: "confluence",
   methods: {
     status: { input: emptyInput, output: statusSchema },
+    check: { input: emptyInput, output: checkSchema },
   },
   events: {},
 });
