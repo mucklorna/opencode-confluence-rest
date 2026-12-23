@@ -5,7 +5,7 @@
  */
 import plugin from "@opencode/plugin";
 import ui from "@opencode/ui";
-import { statusLines } from "./status-text.ts";
+import { checkLines, statusLines } from "./status-text.ts";
 
 interface ConfluenceStatusView {
   configured: boolean;
@@ -31,11 +31,12 @@ export default plugin.defineWindow((ctx) => {
   let state: {
     tag: "loading" | "ready" | "error";
     attempt: number;
+    rev: number;
     status: ConfluenceStatusView | null;
     error: string;
     check: ConfluenceCheckView | null;
     checking: boolean;
-  } = { tag: "loading", attempt: 0, status: null, error: "", check: null, checking: false };
+  } = { tag: "loading", attempt: 0, rev: 0, status: null, error: "", check: null, checking: false };
 
   /**
    * The HTTP body wraps the payload in an `output` key; RpcAsync returns
@@ -47,7 +48,20 @@ export default plugin.defineWindow((ctx) => {
 
   function refresh(): void {
     const attempt = state.attempt + 1;
-    state = { tag: "loading", attempt, status: state.status, error: "", check: null, checking: false };
+    if (!Server.IsLive()) {
+      state = {
+        tag: "error",
+        attempt,
+        rev: state.rev + 1,
+        status: null,
+        error: "Server offline",
+        check: null,
+        checking: false,
+      };
+      changed.Fire();
+      return;
+    }
+    state = { tag: "loading", attempt, rev: state.rev + 1, status: state.status, error: "", check: null, checking: false };
     changed.Fire();
     task.spawn(async () => {
       const result = await Server.RpcAsync("confluence", "status", {});
@@ -55,10 +69,11 @@ export default plugin.defineWindow((ctx) => {
       const json = unwrap(result) as ConfluenceStatusView | undefined;
       state =
         result.ok && json
-          ? { tag: "ready", attempt, status: json, error: "", check: null, checking: false }
+          ? { tag: "ready", attempt, rev: state.rev + 1, status: json, error: "", check: null, checking: false }
           : {
               tag: "error",
               attempt,
+              rev: state.rev + 1,
               status: null,
               error: result.error ?? (result.ok ? "Empty status response" : "Request failed"),
               check: null,
@@ -71,7 +86,12 @@ export default plugin.defineWindow((ctx) => {
   function runCheck(): void {
     if (state.checking) return;
     const attempt = state.attempt;
-    state = { ...state, checking: true, check: null };
+    if (!Server.IsLive()) {
+      state = { ...state, rev: state.rev + 1, checking: false, check: { ok: false, error: "Server offline" } };
+      changed.Fire();
+      return;
+    }
+    state = { ...state, rev: state.rev + 1, checking: true, check: null };
     changed.Fire();
     task.spawn(async () => {
       const result = await Server.RpcAsync("confluence", "check", {});
@@ -79,6 +99,7 @@ export default plugin.defineWindow((ctx) => {
       const json = unwrap(result) as ConfluenceCheckView | undefined;
       state = {
         ...state,
+        rev: state.rev + 1,
         checking: false,
         check:
           result.ok && json
@@ -95,7 +116,7 @@ export default plugin.defineWindow((ctx) => {
     id: "main",
     title: "Confluence",
     render: (view, _props) =>
-      view.Memo("panel", `${state.attempt}:${state.tag}`, () => {
+      view.Memo("panel", `${state.attempt}:${state.rev}:${state.tag}`, () => {
         if (state.tag !== "ready" || !state.status) {
           return ui.col({ pad: 16, gap: 8, fill: "bg-base" }, [
             ui.text(state.tag === "error" ? `Status unavailable: ${state.error}` : "Loading…", {
@@ -105,14 +126,15 @@ export default plugin.defineWindow((ctx) => {
           ]);
         }
         const status = state.status;
-        const lines = statusLines({
+        const statusView = {
           configured: status.configured,
-          source: status.source ?? "missing",
+          source: status.source ?? ("missing" as const),
           baseUrl: status.baseUrl,
           readOnly: status.readOnly,
           tools: status.tools,
           problems: status.problems ?? [],
-        });
+        };
+        const lines = statusLines(statusView);
         const rows = [
           ui.text(lines[0] ?? "Connection: unknown", { weight: "semibold" }),
           ui.text(lines[1] ?? "", { color: "text-weak" }),
@@ -126,18 +148,16 @@ export default plugin.defineWindow((ctx) => {
           rows.push(ui.text(problemsLine, { color: "status-danger" }));
         }
         if (state.check) {
-          const check = state.check;
-          if (check.ok) {
-            rows.push(ui.text(`Reachable: yes (HTTP ${check.httpStatus ?? 200})`, { color: "status-success" }));
-            rows.push(ui.text(`User: ${check.username ?? "(unknown)"}`, { color: "text-weak" }));
-          } else {
+          const checkRows = checkLines(state.check, statusView)
+            .slice(1)
+            .filter((line) => !line.startsWith("Read-only:"));
+          for (const line of checkRows) {
+            const danger = line.startsWith("Error:") || line.startsWith("Reachable: no");
             rows.push(
-              ui.text(
-                `Reachable: ${check.httpStatus !== undefined ? `no (HTTP ${check.httpStatus})` : "no"}`,
-                { color: "status-danger" },
-              ),
+              ui.text(line, {
+                color: danger ? "status-danger" : line.startsWith("Reachable: yes") ? "status-success" : "text-weak",
+              }),
             );
-            rows.push(ui.text(`Error: ${check.error ?? "unknown error"}`, { color: "status-danger" }));
           }
         } else if (state.checking) {
           rows.push(ui.text("Checking…", { color: "text-weak" }));

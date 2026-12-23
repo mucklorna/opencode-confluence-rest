@@ -28,6 +28,8 @@ src/
 gui/
   plugin.toml       # GUI manifest (Desktop contract 1.22, experimental)
   init.ts           # The Confluence side panel
+  status-text.ts    # Self-contained copy of src/status-text.ts (the GUI sandbox cannot load ../src)
+  tsconfig.json     # GUI typecheck config (extends the plugin's gui-experimental base)
 tests/
   *.test.ts         # unit tests for config, format, client, tools, rpc, tui and the adapter
   helpers.ts        # fake client/deps for tool tests
@@ -77,12 +79,15 @@ dependencies and a per-call `ToolCall`; they never import
   `/rest/api/user/current` probe: reachability, the authenticated user's
   name, the user type, and a rejected-token verdict). Neither carries the
   token.
-- `src/status-text.ts` is the single source of truth for the wording: the
-  TUI dialogs and the Desktop panel render the same `Connection` /
-  `Instance` / `Read-only` / `Tools registered` / `Problems` lines, and the
-  check view adds `Reachable` / `User` / `Token` on top. The GUI guards
-  fields an older server part may omit (`problems`), because the two halves
-  update independently.
+- `src/status-text.ts` is the source of truth for the wording: the TUI
+  dialogs use it directly, and the Desktop panel uses its self-contained copy
+  `gui/status-text.ts` (the GUI sandbox refuses to load files outside the
+  `gui/` folder). `tests/status-text.test.ts` asserts that the two copies
+  declare the same renderers and produce identical lines. The shared lines
+  are `Connection` / `Instance` / `Read-only` / `Tools registered` /
+  `Problems`, and the check view adds `Reachable` / `User` / `Token` on top.
+  The GUI guards fields an older server part may omit (`problems`), because
+  the two halves update independently.
 - The TUI part (`src/tui.ts`) exposes `/confluence` and `/confluence-check`
   slash commands; the GUI part (`gui/`) shows the same data in a Desktop
   side panel with Refresh and Check buttons.

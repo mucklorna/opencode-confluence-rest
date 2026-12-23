@@ -19,7 +19,7 @@ interface AskInput {
 function fakeEvents() {
   let wake: (() => void) | undefined;
   const fire = () => wake?.();
-  const subscribe = async (opts: { types?: readonly string[]; signal?: AbortSignal }) => ({
+  const subscribe = (opts: { types?: readonly string[]; signal?: AbortSignal }) => ({
     [Symbol.asyncIterator]: () => ({
       next: async () => {
         await new Promise<void>((resolve) => {
@@ -48,7 +48,7 @@ function fakeContext(options: {
     values: options.values ?? {},
   };
   const events = fakeEvents();
-  const failingSubscribe = async (): Promise<never> => {
+  const failingSubscribe = (): never => {
     throw new Error("no events here");
   };
   const ctx = {
@@ -95,6 +95,8 @@ function fakeClient(json: (method: string, path: string, options?: any) => unkno
   } as unknown as ConfluenceClient;
   return { client, calls };
 }
+
+const rpcCall = () => ({ signal: new AbortController().signal, error: () => { throw new Error("unused"); } });
 
 const callContext = () => ({
   sessionID: "ses_test",
@@ -430,10 +432,12 @@ describe("plugin adapter", () => {
     process.env.CONFLUENCE_TOKEN = "tok";
     try {
       const { ctx, state } = fakeContext();
-      const { client } = fakeClient(() => ({ type: "known", username: "abcuser" }));
+      const { client, calls } = fakeClient(() => ({ type: "known", username: "abcuser" }));
       await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
-      const result = (await state.rpcImpl!.check({})) as any;
+      const signal = new AbortController().signal;
+      const result = (await state.rpcImpl!.check({}, { signal })) as any;
       expect(result).toEqual({ ok: true, username: "abcuser", userType: "known", httpStatus: 200 });
+      expect(calls[0].options?.signal).toBe(signal);
     } finally {
       delete process.env.CONFLUENCE_URL;
       delete process.env.CONFLUENCE_TOKEN;
@@ -447,7 +451,7 @@ describe("plugin adapter", () => {
       const { ctx, state } = fakeContext();
       const { client } = fakeClient(() => ({ type: "anonymous" }));
       await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
-      const result = (await state.rpcImpl!.check({})) as any;
+      const result = (await state.rpcImpl!.check({}, rpcCall())) as any;
       expect(result.ok).toBe(false);
       expect(result.userType).toBe("anonymous");
       expect(result.error).toContain("rejected");
@@ -465,14 +469,14 @@ describe("plugin adapter", () => {
     await setup(defineConfluencePlugin({ resolveClient: () => failing.client }), ctx);
     delete process.env.CONFLUENCE_URL;
     delete process.env.CONFLUENCE_TOKEN;
-    const unconfigured = (await state.rpcImpl!.check({})) as any;
+    const unconfigured = (await state.rpcImpl!.check({}, rpcCall())) as any;
     expect(unconfigured.ok).toBe(false);
     expect(unconfigured.error).toContain("CONFLUENCE_URL");
 
     process.env.CONFLUENCE_URL = "https://check.test";
     process.env.CONFLUENCE_TOKEN = "tok";
     try {
-      const reconfigured = (await state.rpcImpl!.check({})) as any;
+      const reconfigured = (await state.rpcImpl!.check({}, rpcCall())) as any;
       expect(reconfigured.ok).toBe(false);
       expect(reconfigured.error).toContain("fetch failed");
     } finally {

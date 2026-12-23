@@ -4,7 +4,7 @@
  * The token never reaches the UI; the server part already guarantees that.
  */
 import { Plugin } from "@opencode/plugin/tui";
-import { Confluence, type ConfluenceStatus } from "./rpc.ts";
+import { Confluence, type ConfluenceCheck, type ConfluenceStatus } from "./rpc.ts";
 import { formatCheck, formatStatus } from "./status-text.ts";
 
 /**
@@ -47,7 +47,7 @@ export default Plugin.define({
           enabled: () => true,
           run: async () => {
             try {
-              const status = (await confluence.status?.({})) as ConfluenceStatus | undefined;
+              const status = (await confluence.status({})) as ConfluenceStatus | undefined;
               if (!status) {
                 await context.ui.dialog.alert({
                   title: "Confluence",
@@ -73,8 +73,8 @@ export default Plugin.define({
           enabled: () => true,
           run: async () => {
             try {
-              const status = (await confluence.status?.({})) as ConfluenceStatus | undefined;
-              const check = (await confluence.check?.({})) as import("./rpc.ts").ConfluenceCheck | undefined;
+              const status = (await confluence.status({})) as ConfluenceStatus | undefined;
+              const check = (await confluence.check({})) as ConfluenceCheck | undefined;
               if (!status || !check) {
                 await context.ui.dialog.alert({
                   title: "Confluence check",
