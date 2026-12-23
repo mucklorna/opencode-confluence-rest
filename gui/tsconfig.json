@@ -4,5 +4,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["init.ts", "../src/status-text.ts"]
+  "include": ["init.ts"]
 }

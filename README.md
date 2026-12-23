@@ -270,7 +270,8 @@ bun run test:coverage
 | `src/index.ts` | Server part: registration, permissions, values, status RPC |
 | `src/rpc.ts` | The `confluence` RPC contract shared with clients |
 | `src/tui.ts` | TUI part: the `/confluence` status command |
-| `gui/` | GUI part (OpenCode Desktop, experimental contract 1.22) |
+| `src/status-text.ts` | Shared renderers for the TUI dialogs; `gui/status-text.ts` is its self-contained GUI copy (parity is asserted by a test) |
+| `gui/` | GUI part (OpenCode Desktop, experimental contract 1.22): `plugin.toml`, `init.ts`, `status-text.ts`, `tsconfig.json` |
 | `tests/` | Bun tests for every module |
 
 CI runs the same checks on GitHub Actions with Bun (`.github/workflows/ci.yml`).
