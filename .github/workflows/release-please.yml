@@ -12,6 +12,7 @@ on:
   push:
     branches: [main]
 
+# Top-level permissions stay empty; the job below declares what it needs.
 permissions: {}
 
 jobs:
@@ -20,10 +21,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-
-jobs:
-  release-please:
-    runs-on: ubuntu-latest
+      # `gh workflow run publish.yml` starts a workflow dispatch, which the
+      # default github.token is only allowed to do with `actions: write`.
+      actions: write
     steps:
       - id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
@@ -31,9 +31,8 @@ jobs:
           release-type: node
       - name: Hand off to the publish pipeline
         if: steps.release.outputs.releases_created == 'true'
-        # The publish workflow triggers itself on the pushed tag; the handoff
-        # step only covers the first release after the trusted-publisher
-        # setup, when the tag event has never run before.
+        # The tag push itself triggers publish.yml; the handoff covers the
+        # first release after setup, when the tag event has no history yet.
         run: gh workflow run publish.yml --ref "${{ steps.release.outputs.tag_name }}" --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
