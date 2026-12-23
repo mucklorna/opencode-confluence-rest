@@ -6,6 +6,13 @@ from [Conventional Commits](https://www.conventionalcommits.org): do not edit
 it by hand — write conventional commit subjects (`feat:`, `fix(scope):`, …)
 and the next release PR will pick them up.
 
+## [0.4.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.3.1...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **ui:** share the status wording between the tui and the panel ([c8f7200](https://github.com/mucklorna/opencode-confluence-rest/commit/c8f7200dcbbf48698d05813bafd84083dbd6ccd2f1f2087e8162fcf9d2352554))
+
 ## [0.3.1](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.3.0...v0.3.1) (2026-12-23)
 
 
