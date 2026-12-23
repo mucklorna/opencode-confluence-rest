@@ -33,7 +33,10 @@ jobs:
         if: steps.release.outputs.releases_created == 'true'
         # The tag push itself triggers publish.yml; the handoff covers the
         # first release after setup, when the tag event has no history yet.
-        run: gh workflow run publish.yml --ref "${{ steps.release.outputs.tag_name }}" --repo "$GITHUB_REPOSITORY"
+        # Pass the tag through the environment: a workflow expression inside
+        # `run:` is an injection sink.
+        run: gh workflow run publish.yml --ref "$TAG" --repo "$GITHUB_REPOSITORY"
         env:
+          TAG: ${{ steps.release.outputs.tag_name }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

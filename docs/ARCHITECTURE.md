@@ -164,6 +164,10 @@ Tests inject `fetch`, fake clients/deps and a fake plugin context (fake tool
 editor, RPC and permission); no network is used. `bunfig.toml` fails the run
 below the 99% coverage threshold, so new branches must come with tests.
 CI runs the same checks on GitHub Actions (`.github/workflows/ci.yml`).
+Workflow security runs alongside it: zizmor
+(`.github/workflows/zizmor.yml`, SARIF in code scanning) audits the workflows
+and `dependabot.yml`, and actionlint (`.github/workflows/actionlint.yml`)
+lints the workflow files.
 Releases run through release-please: merging its release PR dispatches
 `.github/workflows/publish.yml`, which verifies the tag, publishes npm
 (Trusted Publishing with an optional `NPM_TOKEN` fallback), signs the tarball
