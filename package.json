@@ -1,0 +1,56 @@
+{
+  "name": "@mucklorna/opencode-confluence-rest",
+  "version": "0.1.0",
+  "description": "OpenCode plugin for self-hosted Confluence Data Center: typed tools for search, pages, comments, labels, versions, watchers, and attachments, plus confluence_api for full REST coverage.",
+  "type": "module",
+  "license": "MIT",
+  "author": "mucklorna",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mucklorna/opencode-confluence-rest.git"
+  },
+  "homepage": "https://github.com/mucklorna/opencode-confluence-rest#readme",
+  "bugs": {
+    "url": "https://github.com/mucklorna/opencode-confluence-rest/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "confluence",
+    "confluence-data-center",
+    "atlassian-confluence",
+    "atlassian",
+    "wiki",
+    "typescript",
+    "ai-agents",
+    "llm-tools"
+  ],
+  "files": [
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "test:coverage": "bun test --coverage",
+    "typecheck": "tsc --noEmit",
+    "check": "bun test && tsc --noEmit",
+    "release-notes": "node scripts/release-notes.mjs"
+  },
+  "dependencies": {
+    "@mucklorna/opencode-env-loader": "^1.1.0",
+    "@opencode/plugin": "^2.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

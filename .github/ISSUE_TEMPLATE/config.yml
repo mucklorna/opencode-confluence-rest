@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: OpenCode documentation
+    url: https://opencode.ai/docs/
+    about: How OpenCode plugins, permissions, and MCP servers work.
+  - name: opencode-env-loader
+    url: https://github.com/mucklorna/opencode-env-loader
+    about: How CONFLUENCE_URL / CONFLUENCE_TOKEN / CONFLUENCE_READONLY are loaded into the session.
+  - name: Questions and discussions
+    url: https://github.com/mucklorna/opencode-confluence-rest/discussions
+    about: Ask before filing an issue when you are not sure it is a bug.

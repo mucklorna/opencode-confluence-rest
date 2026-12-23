@@ -1,0 +1,4 @@
+[test]
+coverageSkipTestFiles = true
+coverageThreshold = { line = 99, function = 99 }
+coveragePathIgnorePatterns = ["scripts/**"]
