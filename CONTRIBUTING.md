@@ -90,6 +90,12 @@ release body mirrors the CHANGELOG: release-please writes the released
 section when it tags, and `scripts/release-notes.mjs` re-applies the same
 section (plus a compare link) when the publish workflow runs.
 
+Do not edit `CHANGELOG.md` by hand: it is generated from the commit history.
+To enrich the notes of a specific release, describe the change in the commit
+body or the PR description; if a merged commit needs a better subject, use
+the `BEGIN_COMMIT_OVERRIDE` section in that PR's body (see the
+release-please README).
+
 ## Guidelines
 
 - Keep `src/format.ts`, `src/config.ts` and `src/tools/` free of
@@ -103,11 +109,11 @@ section (plus a compare link) when the publish workflow runs.
   are left without it.
 - Commit messages: a Conventional Commits subject under ~72 characters, plus
   a body for anything non-obvious — what changed and why, as short bullets
-  when there is more than one change. CI validates every pushed commit
-  subject through `scripts/check-commit.mjs`; generated merge and revert
-  subjects are exempt. `chore(release)` commits are exempt from the body
-  rule (the body lives in CHANGELOG.md).
-- Update `README.md`, `docs/ARCHITECTURE.md`, and `CHANGELOG.md` when
-  behavior, configuration, or structure change.
+  when there is more than one change. The subject lands in the generated
+  CHANGELOG, so write it for users, not only for developers. CI validates
+  every pushed commit subject through `scripts/check-commit.mjs`; generated
+  merge, revert and dependabot subjects are exempt.
+- Update `README.md`, `docs/ARCHITECTURE.md` when behavior, configuration,
+  or structure change; `CHANGELOG.md` is generated — never edit it by hand.
 - Run `bun run check` (or `bun run test:coverage` — the run fails below the
   99% threshold from `bunfig.toml`) before opening a PR.
