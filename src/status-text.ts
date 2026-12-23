@@ -2,6 +2,10 @@
  * Shared renderers for the confluence status and check payloads: the TUI
  * dialogs and the Desktop panel show the same lines, so there is one source
  * of truth for the wording. Both payloads carry no secrets.
+ *
+ * The GUI has its own copy at gui/status-text.ts: the Desktop sandbox
+ * refuses to require files outside the gui/ script folder. Keep the two
+ * files identical — a test asserts it.
  */
 import type { ConfluenceCheck, ConfluenceStatus } from "./rpc.ts";
 
@@ -14,7 +18,8 @@ const SOURCE_LABELS: Record<string, string> = {
 
 /** The `Connection:` line shared by the status and the check views. */
 export function connectionLine(status: ConfluenceStatus): string {
-  return `Connection: ${status.configured ? "configured" : "not configured"} (${SOURCE_LABELS[status.source] ?? status.source})`;
+  const source = status.source ?? "missing";
+  return `Connection: ${status.configured ? "configured" : "not configured"} (${SOURCE_LABELS[source] ?? source})`;
 }
 
 /** Render the names-only status into lines. */
