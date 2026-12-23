@@ -6,6 +6,13 @@ from [Conventional Commits](https://www.conventionalcommits.org): do not edit
 it by hand — write conventional commit subjects (`feat:`, `fix(scope):`, …)
 and the next release PR will pick them up.
 
+## [0.4.1](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.4.0...v0.4.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **gui:** self-contained status text for the sandboxed panel ([c68f3bd](https://github.com/mucklorna/opencode-confluence-rest/commit/c68f3bd60b19147160a3e5b80a9443302c34b60802fb8bd4417439c176a754ee))
+
 ## [0.4.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.3.1...v0.4.0) (2026-12-23)
 
 
