@@ -5,6 +5,7 @@
  */
 import { Plugin } from "@opencode/plugin/tui";
 import { Confluence, type ConfluenceStatus } from "./rpc.ts";
+import { formatCheck, formatStatus } from "./status-text.ts";
 
 /**
  * RPC clients reject with plain failure objects ({ _tag, type, message }),
@@ -26,44 +27,6 @@ function describeError(error: unknown): string {
     }
   }
   return String(error);
-}
-
-/** Render the names-only status into dialog lines. */
-export function formatStatus(status: ConfluenceStatus): string {
-  const sourceLabels: Record<string, string> = {
-    env: "environment",
-    loader: "env-loader",
-    mixed: "environment + env-loader",
-    missing: "not set",
-  };
-  const lines = [
-    `Connection: ${status.configured ? "configured" : "not configured"} (${sourceLabels[status.source] ?? status.source})`,
-  ];
-  if (status.baseUrl) lines.push(`Instance: ${status.baseUrl}`);
-  lines.push(`Read-only: ${status.readOnly ? "yes (CONFLUENCE_READONLY=1)" : "no"}`);
-  lines.push(`Tools registered: ${status.tools}`);
-  lines.push(status.problems.length > 0 ? `Problems: ${status.problems.join("; ")}` : "Problems: none");
-  return lines.join("\n");
-}
-
-/** Render the live check result into dialog lines. */
-export function formatCheck(check: import("./rpc.ts").ConfluenceCheck, status: ConfluenceStatus): string {
-  const lines: string[] = [];
-  if (!status.configured) {
-    lines.push("Connection: not configured — nothing to check");
-    lines.push(`Problems: ${status.problems.join("; ")}`);
-    return lines.join("\n");
-  }
-  lines.push(`Instance: ${status.baseUrl}`);
-  if (check.ok) {
-    lines.push(`Reachable: yes (HTTP ${check.httpStatus ?? 200})`);
-    lines.push(`User: ${check.username ?? "(unknown)"}`);
-    lines.push(`Token: accepted${check.userType ? ` (type: ${check.userType})` : ""}`);
-  } else {
-    lines.push(`Reachable: ${check.httpStatus !== undefined ? `no (HTTP ${check.httpStatus})` : "no"}`);
-    lines.push(`Error: ${check.error ?? "unknown error"}`);
-  }
-  return lines.join("\n");
 }
 
 /** The TUI part definition: the `/confluence` status and check commands. */

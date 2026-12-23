@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Confluence } from "../src/rpc.ts";
-import { formatCheck, formatStatus } from "../src/tui.ts";
+import { formatCheck, formatStatus } from "../src/status-text.ts";
 import type { ConfluenceCheck, ConfluenceStatus } from "../src/rpc.ts";
 
 describe("rpc contract", () => {

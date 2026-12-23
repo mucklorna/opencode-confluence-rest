@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import tuiDefault, { formatStatus } from "../src/tui.ts";
-import { formatCheck } from "../src/tui.ts";
+import tuiDefault from "../src/tui.ts";
 import type { ConfluenceStatus } from "../src/rpc.ts";
 
 /** Fake TUI context: captures the keymap layer and dialog messages. */
