@@ -156,9 +156,11 @@ export function createClient(
       const form = new FormData();
       for (const [key, value] of Object.entries(fields)) form.append(key, value);
       for (const file of files) {
+        // The explicit ArrayBuffer view keeps `@types/node >=24` happy: its
+        // `BlobPart` no longer accepts `Uint8Array<ArrayBufferLike>`.
         form.append(
           "file",
-          new Blob([file.data], file.contentType ? { type: file.contentType } : undefined),
+          new Blob([file.data as Uint8Array<ArrayBuffer>], file.contentType ? { type: file.contentType } : undefined),
           file.filename,
         );
       }
