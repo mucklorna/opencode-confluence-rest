@@ -5,12 +5,11 @@
  */
 import plugin from "@opencode/plugin";
 import ui from "@opencode/ui";
-import { statusLines } from "../src/status-text.ts";
-import type { ConfigSource } from "../src/rpc.ts";
+import { statusLines } from "./status-text.ts";
 
 interface ConfluenceStatusView {
   configured: boolean;
-  source?: ConfigSource;
+  source?: "env" | "loader" | "mixed" | "missing";
   baseUrl?: string;
   readOnly: boolean;
   tools: number;
