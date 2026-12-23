@@ -14,6 +14,13 @@ describe("validateSubject", () => {
     expect(validateSubject('Revert "feat: add a Confluence search tool"')).toBeNull();
   });
 
+  test("passes dependabot subjects through regardless of length", () => {
+    expect(
+      validateSubject("build(deps-dev): bump the development-dependencies group across 1 directory with 2 updates"),
+    ).toBeNull();
+    expect(validateSubject("build(deps): bump @opencode/plugin from 2.6.7 to 2.7.0")).toBeNull();
+  });
+
   test("rejects missing type prefixes and empty subjects", () => {
     expect(validateSubject("updated the tools")).toContain("type prefix");
     expect(validateSubject("")).toContain("empty");
