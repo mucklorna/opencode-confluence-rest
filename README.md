@@ -88,9 +88,10 @@ Ask the agent in a session to call the raw API tool with this input:
 { "method": "GET", "path": "/user/current" }
 ```
 
-A `200` with `type: "account"` means the token works. `type: "anonymous"`
-means the token was rejected but the endpoint allows anonymous reads — check
-`CONFLUENCE_TOKEN`.
+A `200` with a real user object (Confluence 7.20+ returns `type: "known"`
+for an authenticated user; older instances answer `type: "account"`) means
+the token works. `type: "anonymous"` means the token was rejected but the
+endpoint allows anonymous reads — check `CONFLUENCE_TOKEN`.
 
 ## Requirements
 
@@ -208,7 +209,8 @@ Page bodies use Confluence **storage format** (XHTML), not Markdown.
 - **Confluence Cloud** is not supported (different API and auth).
 - **Auth** is a static PAT; no OAuth or refresh. A bad or expired token can
   read as **anonymous** on endpoints that allow anonymous access —
-  `/user/current` answers HTTP 200 with `type: "anonymous"` — so check that
+  `/user/current` answers HTTP 200 with `type: "anonymous"` (and no
+  `username`) — so check that
   field when a read looks wrong.
 - **Authoring**: the model writes storage format itself; complex macros may
   not render.
