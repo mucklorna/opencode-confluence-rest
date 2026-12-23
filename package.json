@@ -1,6 +1,6 @@
 {
   "name": "@mucklorna/opencode-confluence-rest",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "OpenCode plugin for self-hosted Confluence Data Center: typed tools for search, pages, comments, labels, versions, watchers, and attachments, plus confluence_api for full REST coverage.",
   "type": "module",
   "license": "MIT",
