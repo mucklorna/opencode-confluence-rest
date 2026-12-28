@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { makeDeps, runTool } from "./helpers.ts";
+import { createTools } from "../src/tools/index.ts";
 
 describe("confluence_api", () => {
   test("normalizes relative path and method and forwards query and signal", async () => {
@@ -72,6 +73,18 @@ describe("confluence_api", () => {
       runTool(ro.deps, "confluence_api", { method: "POST", path: "/content" }),
     ).rejects.toThrow(/read-only/i);
     expect(ro.calls).toHaveLength(0);
+  });
+
+  test("accepts numeric and boolean query values", async () => {
+    const { deps, calls } = makeDeps();
+    await runTool(deps, "confluence_api", {
+      method: "GET",
+      path: "/content/1",
+      query: { limit: 10, minorEdit: true, expand: "version" },
+    });
+    expect(calls[0].options.query).toEqual({ limit: 10, minorEdit: true, expand: "version" });
+    const schema = createTools(deps).find((t) => t.name === "confluence_api")!.input as any;
+    expect(schema.properties.query.additionalProperties.type).toEqual(["string", "number", "boolean"]);
   });
 
   test("successful write sends normalized method, body and signal", async () => {

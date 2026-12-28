@@ -18,7 +18,7 @@ export function createReadTools(deps: ToolDeps): ConfluenceTool[] {
           cql: { type: "string", description: "CQL query" },
           limit: pagination.limit,
           start: pagination.start,
-          expand: { type: "string" },
+          expand: { type: "string", description: "Extra fields to expand in the result, e.g. 'body.storage,version'." },
         },
         required: ["cql"],
       },
@@ -42,7 +42,7 @@ export function createReadTools(deps: ToolDeps): ConfluenceTool[] {
           id: idSchema,
           spaceKey: idSchema,
           title: idSchema,
-          expand: { type: "string" },
+          expand: { type: "string", description: "Extra fields to expand in the result, e.g. 'body.storage,version'." },
         },
       },
       run: async (args, call) => {
@@ -71,7 +71,7 @@ export function createReadTools(deps: ToolDeps): ConfluenceTool[] {
         properties: {
           limit: pagination.limit,
           start: pagination.start,
-          type: { type: "string" },
+          type: { type: "string", description: "Space type filter, e.g. 'global' or 'personal'." },
         },
       },
       run: (args, call) =>

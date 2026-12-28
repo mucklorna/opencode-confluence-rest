@@ -17,7 +17,11 @@ export function createRawTools(deps: ToolDeps): ConfluenceTool[] {
         properties: {
           method: { type: "string", minLength: 1, description: "GET, POST, PUT, DELETE, ..." },
           path: { type: "string", minLength: 1, description: "Path under /rest/api, e.g. /content/123" },
-          query: { type: "object", additionalProperties: { type: "string" } },
+          query: {
+            type: "object",
+            description: "Query parameters; numbers and booleans are converted to strings.",
+            additionalProperties: { type: ["string", "number", "boolean"] },
+          },
           body: { description: "Optional JSON request body (not allowed for GET/HEAD)" },
         },
         required: ["method", "path"],
