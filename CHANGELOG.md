@@ -6,6 +6,15 @@ from [Conventional Commits](https://www.conventionalcommits.org): do not edit
 it by hand — write conventional commit subjects (`feat:`, `fix(scope):`, …)
 and the next release PR will pick them up.
 
+## [0.5.0](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.4.3...v0.5.0) (2026-12-28)
+
+
+### Features
+
+* **api:** accept numeric and boolean query values ([187ec77](https://github.com/mucklorna/opencode-confluence-rest/commit/187ec77195e47aff0bceade63905260baa71b2e1b0ef8e4b98a65bf14a515809))
+* cap attachment transfers and write downloads atomically ([6898493](https://github.com/mucklorna/opencode-confluence-rest/commit/68984933bf6b8d7fbcbc27aef9316a2b630819135c3881c6c70fb7b63bc0d54a))
+* **client:** parse JSON errors, hint 409 and retry idempotent reads ([6c79f31](https://github.com/mucklorna/opencode-confluence-rest/commit/6c79f316802c77dbe90ca8f53184cef91cda189b4837f779da89ea482f0905a5))
+
 ## [0.4.3](https://github.com/mucklorna/opencode-confluence-rest/compare/v0.4.2...v0.4.3) (2026-12-23)
 
 
