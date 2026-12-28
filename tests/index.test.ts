@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import defaultPlugin, { defineConfluencePlugin } from "../src/index.ts";
@@ -342,12 +342,14 @@ describe("plugin adapter", () => {
     expect(warnings.some((w) => w.includes("session watch failed"))).toBe(true);
   });
 
-  test("default file adapters read uploads and write downloads", async () => {
+  test("default file adapters read uploads, probe sizes and write downloads atomically", async () => {
     const dir = await mkdtemp(join(tmpdir(), "opencode-confluence-index-"));
     try {
       const input = join(dir, "a.txt");
       const output = join(dir, "out.bin");
+      const notAFile = join(dir, "folder");
       await writeFile(input, "hello");
+      await mkdir(notAFile);
       let uploaded: UploadFile | undefined;
       const client = {
         config: { baseUrl: "https://x.test", token: "t", readOnly: false },
@@ -365,6 +367,10 @@ describe("plugin adapter", () => {
       const { ctx, added, asks } = fakeContext();
       await setup(defineConfluencePlugin({ resolveClient: () => client }), ctx);
 
+      await expect(
+        findTool(added, "confluence_upload_attachment").execute({ pageId: "1", filePaths: [notAFile] }, callContext()),
+      ).rejects.toThrow(/Not a file/);
+
       const up = await findTool(added, "confluence_upload_attachment").execute(
         { pageId: "1", filePaths: [input] },
         callContext(),
@@ -380,6 +386,7 @@ describe("plugin adapter", () => {
       );
       expect(down.content).toBeTruthy();
       expect([...(await readFile(output))]).toEqual([7, 8]);
+      expect((await readdir(dir)).sort()).toEqual(["a.txt", "folder", "out.bin"]);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -482,6 +489,24 @@ describe("plugin adapter", () => {
     } finally {
       delete process.env.CONFLUENCE_URL;
       delete process.env.CONFLUENCE_TOKEN;
+    }
+  });
+
+  test("status reports invalid configuration without leaking values", async () => {
+    process.env.CONFLUENCE_URL = "https://x.test";
+    process.env.CONFLUENCE_TOKEN = "tok";
+    process.env.CONFLUENCE_MAX_TRANSFER_MB = "-1";
+    try {
+      const { ctx, state } = fakeContext();
+      await setup(defineConfluencePlugin({ resolveClient: () => fakeClient().client }), ctx);
+      const status = (await state.rpcImpl!.status({})) as any;
+      expect(status.configured).toBe(true);
+      expect(status.problems).toEqual(["CONFLUENCE_MAX_TRANSFER_MB must be a positive number."]);
+      expect(status.baseUrl).toBeUndefined();
+    } finally {
+      delete process.env.CONFLUENCE_URL;
+      delete process.env.CONFLUENCE_TOKEN;
+      delete process.env.CONFLUENCE_MAX_TRANSFER_MB;
     }
   });
 

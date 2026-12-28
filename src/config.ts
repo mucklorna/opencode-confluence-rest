@@ -14,6 +14,30 @@ export interface ConfluenceConfig {
   token: string;
   /** When true, every Confluence write is refused before any request is made. */
   readOnly: boolean;
+  /** Upload/download size cap in bytes; defaults to {@link DEFAULT_MAX_TRANSFER_MB} MiB. */
+  maxTransferBytes?: number;
+}
+
+/** Default upload/download cap in MiB when `CONFLUENCE_MAX_TRANSFER_MB` is not set. */
+export const DEFAULT_MAX_TRANSFER_MB = 50;
+
+/** Default upload/download cap in bytes. */
+export const DEFAULT_MAX_TRANSFER_BYTES = DEFAULT_MAX_TRANSFER_MB * 1024 * 1024;
+
+const TRUTHY = new Set(["1", "true", "yes", "on"]);
+
+function parseReadOnly(raw: string): boolean {
+  return TRUTHY.has(raw.trim().toLowerCase());
+}
+
+function parseMaxTransferBytes(raw: string): number {
+  const trimmed = raw.trim();
+  if (!trimmed) return DEFAULT_MAX_TRANSFER_BYTES;
+  const mb = Number(trimmed);
+  if (!Number.isFinite(mb) || mb <= 0) {
+    throw new Error("CONFLUENCE_MAX_TRANSFER_MB must be a positive number.");
+  }
+  return Math.floor(mb * 1024 * 1024);
 }
 
 /** Environment map used for config resolution (usually `process.env`). */
@@ -61,6 +85,7 @@ export function resolveConfig(env: Env = process.env, loaderValues: LoaderValues
   return {
     baseUrl: normalizeBaseUrl(baseUrl),
     token,
-    readOnly: pick("CONFLUENCE_READONLY") === "1",
+    readOnly: parseReadOnly(pick("CONFLUENCE_READONLY")),
+    maxTransferBytes: parseMaxTransferBytes(pick("CONFLUENCE_MAX_TRANSFER_MB")),
   };
 }

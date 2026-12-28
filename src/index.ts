@@ -10,11 +10,12 @@
  * session's permission rules: an unmatched rule defaults to `ask` and headless
  * runs refuse the prompt, so writes and downloads stay safe without a UI.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { Plugin } from "@opencode/plugin";
 import { EnvLoader } from "@mucklorna/opencode-env-loader/rpc";
 import { createClient, type ConfluenceClient } from "./client.ts";
 import { resolveConfig, type LoaderValues } from "./config.ts";
+import { writeFileAtomic } from "./files.ts";
 import { formatResult } from "./format.ts";
 import { Confluence, type ConfigSource, type ConfluenceStatus } from "./rpc.ts";
 import { createTools, type ToolCall } from "./tools/index.ts";
@@ -33,6 +34,7 @@ export interface ConfluencePluginOverrides {
   resolveClient?: (values: LoaderValues) => ConfluenceClient;
   readFile?: (path: string) => Promise<Uint8Array>;
   writeFile?: (path: string, data: Uint8Array) => Promise<void>;
+  statSize?: (path: string) => Promise<number>;
 }
 
 /** The permission action every Confluence write and download asserts. */
@@ -94,8 +96,8 @@ export function defineConfluencePlugin(overrides: ConfluencePluginOverrides = {}
             const config = resolveConfig(process.env, values);
             baseUrl = config.baseUrl;
             readOnly = config.readOnly;
-          } catch {
-            problems.push("CONFLUENCE_URL is invalid (must be an http(s) URL without credentials, query or hash)");
+          } catch (error) {
+            problems.push(error instanceof Error ? error.message : String(error));
           }
         }
         return { configured: urlSet && tokenSet, source, baseUrl, readOnly, tools: tools.length, problems };
@@ -113,10 +115,13 @@ export function defineConfluencePlugin(overrides: ConfluencePluginOverrides = {}
       const tools = createTools({
         client,
         readFile: overrides.readFile ?? (async (path) => new Uint8Array(await readFile(path))),
-        writeFile:
-          overrides.writeFile ??
-          (async (path, data) => {
-            await writeFile(path, data);
+        writeFile: overrides.writeFile ?? writeFileAtomic,
+        statSize:
+          overrides.statSize ??
+          (async (path) => {
+            const info = await stat(path);
+            if (!info.isFile()) throw new Error(`Not a file: ${path}`);
+            return info.size;
           }),
       });
 

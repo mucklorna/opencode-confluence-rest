@@ -10,6 +10,8 @@ export interface ToolDeps {
   client: ConfluenceClient;
   readFile: (path: string) => Promise<Uint8Array>;
   writeFile: (path: string, data: Uint8Array) => Promise<void>;
+  /** Optional size probe used to reject oversized uploads before confirmation and reading. */
+  statSize?: (path: string) => Promise<number>;
 }
 
 /** Per-invocation context: confirmation bound to the call's session and its signal. */

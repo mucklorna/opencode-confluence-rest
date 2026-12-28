@@ -1,9 +1,19 @@
 /** Attachment upload/download tools. */
 
+import { DEFAULT_MAX_TRANSFER_BYTES } from "../config.ts";
 import { fileNameFromPath, resolveDownloadUrl } from "../format.ts";
 import type { ConfluenceTool, ToolDeps } from "./types.ts";
 import { contentPath, idSchema } from "./shared.ts";
 import { assertWritable, confirmAction } from "./policy.ts";
+
+function transferLimit(deps: ToolDeps): number {
+  return deps.client.config.maxTransferBytes ?? DEFAULT_MAX_TRANSFER_BYTES;
+}
+
+function sizeLimitMessage(limit: number): string {
+  const mb = limit / (1024 * 1024);
+  return `${Number.isInteger(mb) ? mb : mb.toFixed(2)} MB`;
+}
 
 /** Create the attachment tool definitions bound to the injected client and file helpers. */
 export function createAttachmentTools(deps: ToolDeps): ConfluenceTool[] {
@@ -28,8 +38,21 @@ export function createAttachmentTools(deps: ToolDeps): ConfluenceTool[] {
         const uploaded: unknown[] = [];
         for (const filePath of args.filePaths as string[]) {
           const filename = fileNameFromPath(filePath);
+          if (deps.statSize) {
+            const size = await deps.statSize(filePath);
+            if (size > transferLimit(deps)) {
+              throw new Error(
+                `File "${filename}" is larger than the ${sizeLimitMessage(transferLimit(deps))} transfer limit (CONFLUENCE_MAX_TRANSFER_MB).`,
+              );
+            }
+          }
           await confirmAction(call, `Upload ${filePath} as ${filename} to page ${args.pageId}`);
           const data = await deps.readFile(filePath);
+          if (data.length > transferLimit(deps)) {
+            throw new Error(
+              `File "${filename}" is larger than the ${sizeLimitMessage(transferLimit(deps))} transfer limit (CONFLUENCE_MAX_TRANSFER_MB).`,
+            );
+          }
           const existing = await client.json<{ results: Array<{ id: string; title: string }> }>(
             "GET",
             contentPath(args.pageId, "child", "attachment"),

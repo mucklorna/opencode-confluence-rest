@@ -67,6 +67,28 @@ describe("confluence_upload_attachment", () => {
     expect(confirmed).toHaveLength(0);
     expect(calls).toHaveLength(0);
   });
+
+  test("rejects an oversized file from stat before confirming or reading", async () => {
+    const { deps, reads, confirmed, calls } = makeDeps();
+    deps.client.config = { ...deps.client.config, maxTransferBytes: 10 };
+    deps.statSize = async () => 11;
+    await expect(
+      runTool(deps, "confluence_upload_attachment", { pageId: "1", filePaths: ["/tmp/big.bin"] }),
+    ).rejects.toThrow(/CONFLUENCE_MAX_TRANSFER_MB/);
+    expect(reads).toHaveLength(0);
+    expect(confirmed).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("rejects an oversized file after reading when no stat probe is available", async () => {
+    const { deps, confirmed, calls } = makeDeps({ files: { "/tmp/big.bin": new Uint8Array(11) } });
+    deps.client.config = { ...deps.client.config, maxTransferBytes: 10 };
+    await expect(
+      runTool(deps, "confluence_upload_attachment", { pageId: "1", filePaths: ["/tmp/big.bin"] }),
+    ).rejects.toThrow(/CONFLUENCE_MAX_TRANSFER_MB/);
+    expect(confirmed).toHaveLength(1);
+    expect(calls.filter((c) => c.upload)).toHaveLength(0);
+  });
 });
 
 describe("confluence_download_attachment", () => {
