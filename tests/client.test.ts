@@ -208,4 +208,151 @@ describe("createClient", () => {
       client.upload("/rest/api/content/1/child/attachment", [{ filename: "a.txt", data: new Uint8Array([1]) }]),
     ).rejects.toThrow(/invalid JSON/i);
   });
+
+  test("retries idempotent GET on 429/503 and honors Retry-After", async () => {
+    const waits: number[] = [];
+    const responses = [
+      new Response("slow down", { status: 429, headers: { "Retry-After": "0" } }),
+      new Response("busy", { status: 503 }),
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    ];
+    let n = 0;
+    const client = createClient(config, {
+      fetch: async () => responses[n++]!,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    await expect(client.json("GET", "/rest/api/content")).resolves.toEqual({ ok: true });
+    expect(n).toBe(3);
+    expect(waits[0]).toBe(0);
+    expect(waits[1]).toBe(1000);
+  });
+
+  test("stops after the retry budget and reports the last status", async () => {
+    const waits: number[] = [];
+    let n = 0;
+    const client = createClient(config, {
+      fetch: async () => {
+        n++;
+        return new Response(JSON.stringify({ message: "still busy" }), { status: 503 });
+      },
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    await expect(client.json("GET", "/rest/api/content")).rejects.toThrow(/HTTP 503.*still busy/);
+    expect(n).toBe(3);
+    expect(waits).toEqual([500, 1000]);
+  });
+
+  test("does not retry writes or non-retryable statuses", async () => {
+    let n = 0;
+    const client = createClient(config, {
+      fetch: async () => {
+        n++;
+        return new Response("nope", { status: 500 });
+      },
+      sleep: async () => {},
+    });
+    await expect(client.json("POST", "/rest/api/content", { body: {} })).rejects.toThrow(/HTTP 500/);
+    expect(n).toBe(1);
+    await expect(client.json("GET", "/rest/api/content")).rejects.toThrow(/HTTP 500/);
+    expect(n).toBe(2);
+  });
+
+  test("does not retry when the signal is already aborted", async () => {
+    let n = 0;
+    const controller = new AbortController();
+    const client = createClient(config, {
+      fetch: async () => {
+        n++;
+        controller.abort();
+        return new Response("busy", { status: 503 });
+      },
+      sleep: async () => {},
+    });
+    await expect(client.json("GET", "/rest/api/content", { signal: controller.signal })).rejects.toThrow(/HTTP 503/);
+    expect(n).toBe(1);
+  });
+
+  test("parses JSON error messages and errorMessages lists", async () => {
+    const json = createClient(config, {
+      fetch: async () => new Response(JSON.stringify({ message: "Content has been updated" }), { status: 409 }),
+    });
+    await expect(json.json("PUT", "/rest/api/content/1")).rejects.toThrow(
+      /HTTP 409 \(conflict: the page may have been modified concurrently; re-read it and retry\): Content has been updated/,
+    );
+    const list = createClient(config, {
+      fetch: async () =>
+        new Response(JSON.stringify({ errorMessages: ["First problem", "", "Second problem"] }), { status: 400 }),
+    });
+    await expect(list.json("POST", "/rest/api/content")).rejects.toThrow(/First problem; Second problem/);
+  });
+
+  test("uses an HTTP-date Retry-After and caps the retry delay", async () => {
+    const waits: number[] = [];
+    const retryAt = new Date(Date.now() + 1000).toUTCString();
+    const responses = [
+      new Response("busy", { status: 503, headers: { "Retry-After": retryAt } }),
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    ];
+    let n = 0;
+    const client = createClient(config, {
+      fetch: async () => responses[n++]!,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    await expect(client.json("GET", "/rest/api/content")).resolves.toEqual({ ok: true });
+    expect(waits[0]).toBeGreaterThanOrEqual(0);
+    expect(waits[0]).toBeLessThanOrEqual(5000);
+
+    const errorList = createClient(config, {
+      fetch: async () => new Response(JSON.stringify({ errorMessages: [42] }), { status: 400 }),
+    });
+    await expect(errorList.json("GET", "/rest/api/content")).rejects.toThrow(/\{/);
+  });
+
+  test("refuses redirects without following them", async () => {
+    const seen: Array<RequestInit | undefined> = [];
+    const client = createClient(config, {
+      fetch: async (_url, init) => {
+        seen.push(init);
+        return new Response(null, { status: 302, headers: { Location: "https://evil.test/x" } });
+      },
+    });
+    await expect(client.json("GET", "/rest/api/content")).rejects.toThrow(/redirects are not followed/i);
+    expect(seen[0]?.redirect).toBe("manual");
+  });
+
+  test("enforces the transfer limit on upload and download", async () => {
+    const tiny = { ...config, maxTransferBytes: 4 };
+    const upload = createClient(tiny, { fetch: async () => new Response("{}") });
+    await expect(
+      upload.upload("/rest/api/content/1/child/attachment", [{ filename: "a.txt", data: new Uint8Array(5) }]),
+    ).rejects.toThrow(/transfer limit.*CONFLUENCE_MAX_TRANSFER_MB/);
+
+    const downloadDeclared = createClient(tiny, {
+      fetch: async () => new Response(new Uint8Array(5), { headers: { "Content-Length": "5" } }),
+    });
+    await expect(downloadDeclared.download("/download/a.pdf")).rejects.toThrow(/transfer limit/i);
+
+    const streamed = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(3));
+        controller.enqueue(new Uint8Array(3));
+        controller.close();
+      },
+    });
+    const downloadStreamed = createClient(tiny, {
+      fetch: async () => new Response(streamed, { status: 200 }),
+    });
+    await expect(downloadStreamed.download("/download/a.pdf")).rejects.toThrow(/exceeds/i);
+  });
+
+  test("download returns an empty array for a bodyless response", async () => {
+    const client = createClient(config, { fetch: async () => new Response(null, { status: 200 }) });
+    await expect(client.download("/download/a.pdf")).resolves.toEqual(new Uint8Array());
+  });
 });

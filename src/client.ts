@@ -7,15 +7,41 @@
  */
 
 import { buildUrl, isWriteMethod, normalizeMethod, resolveDownloadUrl, type QueryValue } from "./format.ts";
-import type { ConfluenceConfig } from "./config.ts";
+import { DEFAULT_MAX_TRANSFER_BYTES, type ConfluenceConfig } from "./config.ts";
 
 export type { ConfluenceConfig } from "./config.ts";
+
+/** HTTP statuses that are worth retrying for idempotent methods. */
+const RETRYABLE_STATUSES = new Set([429, 503]);
+const MAX_RETRY_DELAY_MS = 5_000;
+const BASE_RETRY_DELAY_MS = 500;
+
+/** Extract a short, value-free message from a Confluence error body. */
+function describeErrorDetail(text: string): string {
+  const raw = text.trim();
+  if (!raw) return "";
+  try {
+    const parsed = JSON.parse(raw) as { message?: unknown; errorMessages?: unknown };
+    if (typeof parsed?.message === "string" && parsed.message.trim()) {
+      return parsed.message.trim().slice(0, 300);
+    }
+    if (Array.isArray(parsed?.errorMessages)) {
+      const joined = parsed.errorMessages
+        .filter((m): m is string => typeof m === "string" && m.trim() !== "")
+        .join("; ");
+      if (joined) return joined.slice(0, 300);
+    }
+  } catch {
+    // Not JSON: fall back to the raw text.
+  }
+  return raw.slice(0, 300);
+}
 
 /** Error carrying the HTTP status and a short, value-free description. */
 export class ConfluenceError extends Error {
   constructor(
     readonly status: number,
-    method: string,
+    readonly method: string,
     path: string,
     detail: string,
   ) {
@@ -24,7 +50,11 @@ export class ConfluenceError extends Error {
         ? " (check CONFLUENCE_TOKEN)"
         : status === 403
           ? " (no access for this token's user)"
-          : "";
+          : status === 409
+            ? " (conflict: the page may have been modified concurrently; re-read it and retry)"
+            : status >= 300 && status < 400
+              ? " (redirects are not followed; check CONFLUENCE_URL)"
+              : "";
     const body = detail ? `: ${detail.slice(0, 300)}` : "";
     super(`Confluence ${method} ${path} → HTTP ${status}${hint}${body}`);
     this.name = "ConfluenceError";
@@ -95,24 +125,62 @@ function parseJson<T>(text: string, method: string, path: string): T {
   }
 }
 
+/** Injectable dependencies used by the client; tests override them. */
+export interface ClientDeps {
+  fetch?: FetchLike;
+  sleep?: (ms: number) => Promise<void>;
+  retries?: number;
+}
+
+function retryDelayMs(response: Response, attempt: number): number {
+  const header = response.headers.get("retry-after");
+  if (header) {
+    const seconds = Number(header);
+    if (Number.isFinite(seconds)) return Math.min(Math.max(seconds, 0) * 1000, MAX_RETRY_DELAY_MS);
+    const date = Date.parse(header);
+    if (Number.isFinite(date)) return Math.min(Math.max(date - Date.now(), 0), MAX_RETRY_DELAY_MS);
+  }
+  return Math.min(BASE_RETRY_DELAY_MS * 2 ** attempt, MAX_RETRY_DELAY_MS);
+}
+
+function formatLimit(limit: number): string {
+  const mb = limit / (1024 * 1024);
+  return Number.isInteger(mb) ? `${mb} MB` : `${mb.toFixed(2)} MB`;
+}
+
+function tooLargeError(what: string, limit: number): Error {
+  return new Error(`${what} exceeds the ${formatLimit(limit)} transfer limit (CONFLUENCE_MAX_TRANSFER_MB).`);
+}
+
 /**
  * Create a client bound to one resolved configuration.
  * `deps.fetch` is injectable so tests never hit the network.
  */
 export function createClient(
   config: ConfluenceConfig,
-  deps: { fetch?: FetchLike } = {},
+  deps: ClientDeps = {},
 ): ConfluenceClient {
   const fetchImpl = deps.fetch ?? fetch;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const retries = deps.retries ?? 2;
+  const transferLimit = config.maxTransferBytes ?? DEFAULT_MAX_TRANSFER_BYTES;
   const authHeaders = { Authorization: `Bearer ${config.token}` };
 
   async function send(url: string, init: RequestInit, method: string, path: string): Promise<Response> {
-    const response = await fetchImpl(url, init);
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      throw new ConfluenceError(response.status, method, path, detail);
+    const idempotent = !isWriteMethod(normalizeMethod(method));
+    const maxAttempts = idempotent ? 1 + Math.max(retries, 0) : 1;
+    const request = { ...init, redirect: "manual" as const };
+    let response: Response;
+    for (let attempt = 0; ; attempt++) {
+      response = await fetchImpl(url, request);
+      if (response.ok) return response;
+      const retryable = RETRYABLE_STATUSES.has(response.status) && attempt + 1 < maxAttempts && !init.signal?.aborted;
+      if (!retryable) break;
+      await response.body?.cancel().catch(() => {});
+      await sleep(retryDelayMs(response, attempt));
     }
-    return response;
+    const detail = describeErrorDetail(await response.text().catch(() => ""));
+    throw new ConfluenceError(response.status, method, path, detail);
   }
 
   return {
@@ -153,6 +221,8 @@ export function createClient(
       fields: Record<string, string> = {},
       options: { signal?: AbortSignal } = {},
     ) {
+      const total = files.reduce((sum, file) => sum + file.data.length, 0);
+      if (total > transferLimit) throw tooLargeError("Upload", transferLimit);
       const form = new FormData();
       for (const [key, value] of Object.entries(fields)) form.append(key, value);
       for (const file of files) {
@@ -185,7 +255,32 @@ export function createClient(
       const safe = resolveDownloadUrl(config.baseUrl, url);
       assertWithinBase(config.baseUrl, safe);
       const response = await send(safe, { method: "GET", headers: authHeaders, signal: options.signal }, "GET", url);
-      return new Uint8Array(await response.arrayBuffer());
+      const declared = Number(response.headers.get("content-length"));
+      if (Number.isFinite(declared) && declared > transferLimit) {
+        await response.body?.cancel().catch(() => {});
+        throw tooLargeError("Download", transferLimit);
+      }
+      if (!response.body) return new Uint8Array();
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > transferLimit) {
+          await reader.cancel().catch(() => {});
+          throw tooLargeError("Download", transferLimit);
+        }
+        chunks.push(value);
+      }
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return bytes;
     },
   };
 }
