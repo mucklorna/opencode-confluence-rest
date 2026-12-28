@@ -28,7 +28,7 @@ under `/rest/api`.
 - **Env-loader native** — connection values come from the process environment
   or from [`opencode-env-loader`](https://github.com/mucklorna/opencode-env-loader)
   (user `.env`, extra files, approved project `.env`).
-- **Tested** — 99 tests, 100% line coverage of the plugin sources.
+- **Tested** — 146 tests, 100% line coverage of the plugin sources.
 
 > [!NOTE]
 > Coming from the [pi](https://pi.dev) coding agent? The same extension exists
@@ -64,6 +64,7 @@ opencode plugin add @mucklorna/opencode-env-loader
 CONFLUENCE_URL=https://confluence.example.com
 CONFLUENCE_TOKEN=your-personal-access-token
 # CONFLUENCE_READONLY=1   # optional: disable every Confluence write
+# CONFLUENCE_MAX_TRANSFER_MB=50   # optional: upload/download cap in MiB
 ```
 
 Plain environment variables work too and always win over the loader.
@@ -108,7 +109,8 @@ endpoint allows anonymous reads — check `CONFLUENCE_TOKEN`.
 |---|---|
 | `CONFLUENCE_URL` | instance base, no trailing slash (e.g. `https://confluence.example.com`; a context path such as `/confluence` is supported) |
 | `CONFLUENCE_TOKEN` | a Personal Access Token |
-| `CONFLUENCE_READONLY` | `1` disables every Confluence write |
+| `CONFLUENCE_READONLY` | `1`, `true`, `yes` or `on` disables every Confluence write |
+| `CONFLUENCE_MAX_TRANSFER_MB` | upload/download size cap in MiB (default `50`) |
 
 Process environment values take precedence over opencode-env-loader values;
 empty env values fall back to the loader. When the env-loader plugin is not
@@ -218,6 +220,16 @@ panel shows the same lines — `Connection`, `Instance`, `Read-only`,
 button next to Refresh (default shortcut `mod+alt+c`); enable it in
 Settings → Extensions → Plugins.
 
+## Context cost
+
+OpenCode 2 exposes plugin tools through Code Mode: the model sees the tool
+catalog (name and one-line description) and loads full input schemas only when
+it needs them. There is no separate tool-search plugin code here — the host
+already does that, so the 21 tools do not inflate every request with their
+full schemas. If a particular workflow needs one tool available without the
+catalog round-trip, pin it via `options.codemode.pinned` in `src/index.ts` at
+the cost of extra tokens on every step.
+
 ## Safety
 
 - Every Confluence write and every local download goes through the session's
@@ -235,8 +247,16 @@ Settings → Extensions → Plugins.
   bodies on GET/HEAD and invalid methods.
 - Content ids and labels are URL-encoded in typed tool paths.
 - Uploads and updates check read-only mode before reading files or making
-  requests; upload confirmation happens before reading each file.
-- The token is never logged; error messages carry no environment values.
+  requests; upload confirmation happens before reading each file. Uploads and
+  downloads larger than `CONFLUENCE_MAX_TRANSFER_MB` are refused; downloads
+  check `Content-Length` first and enforce the cap while streaming. Downloads
+  are written through a sibling temporary file and renamed, so a failed write
+  never truncates the target.
+- Redirects are never followed: a `3xx` answers with an error naming the
+  configured base URL instead of forwarding the bearer token.
+- The token is never logged; error messages carry no environment values. JSON
+  error bodies from Confluence are reduced to their `message` or
+  `errorMessages`; a `409` carries a hint that the page changed concurrently.
 
 ## Known limitations
 
@@ -245,7 +265,8 @@ Settings → Extensions → Plugins.
 - **Moving pages** — no move endpoint (`/move` and `/experimental/.../move`
   return 404).
 - **Who watches a page** — only whether *you* watch it.
-- **Attachments** upload fully into memory; no chunked/resumable upload.
+- **Attachments** upload fully into memory within the configured limit
+  (`CONFLUENCE_MAX_TRANSFER_MB`, default 50); no chunked/resumable upload.
 - **Confluence Cloud** is not supported (different API and auth).
 - **Auth** is a static PAT; no OAuth or refresh. A bad or expired token can
   read as **anonymous** on endpoints that allow anonymous access —
@@ -268,6 +289,7 @@ bun run test:coverage
 | `src/format.ts` | Pure helpers (no I/O) |
 | `src/config.ts` | Environment and env-loader value resolution |
 | `src/client.ts` | REST client: the only HTTP speaker |
+| `src/files.ts` | Atomic local writes (temp file + rename) for downloads |
 | `src/tools/` | The 21 tool definitions and the write policy |
 | `src/index.ts` | Server part: registration, permissions, values, status RPC |
 | `src/rpc.ts` | The `confluence` RPC contract shared with clients |

@@ -35,8 +35,9 @@ chmod +x .githooks/prepare-commit-msg    # not needed on Windows
 | Path | What |
 |---|---|
 | `src/format.ts` | Pure helpers: URLs, paths, methods, versions, result formatting. No I/O. |
-| `src/config.ts` | `CONFLUENCE_URL` / `CONFLUENCE_TOKEN` / `CONFLUENCE_READONLY` resolution. No HTTP. |
-| `src/client.ts` | REST client: JSON, multipart upload, binary download. The only HTTP speaker. |
+| `src/config.ts` | `CONFLUENCE_URL` / `CONFLUENCE_TOKEN` / `CONFLUENCE_READONLY` / `CONFLUENCE_MAX_TRANSFER_MB` resolution. No HTTP. |
+| `src/client.ts` | REST client: JSON, multipart upload, binary download, retries, size caps. The only HTTP speaker. |
+| `src/files.ts` | Atomic local writes (temp file + rename) used for downloads. |
 | `src/tools/` | The 21 tool definitions: read, write, attachments, raw API, write policy. |
 | `src/index.ts` | Server part: tool registration, permission-backed confirmations, env-loader values. |
 | `tests/` | Bun tests: pure modules and the adapter (fake plugin context). |

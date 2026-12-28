@@ -14,7 +14,8 @@ src/
   status-text.ts    # Shared renderers: the same lines for the TUI dialogs and the Desktop panel
   tui.ts            # TUI part: the /confluence slash command and status dialog
   config.ts         # env + env-loader values resolution and base-URL validation
-  client.ts         # REST client: JSON, multipart upload, binary download
+  client.ts         # REST client: JSON, multipart upload, binary download, retries
+  files.ts          # atomic local file writes
   format.ts         # pure helpers: URLs, paths, methods, versions, result formatting
   tools/
     types.ts        # ToolDeps, ToolCall, ConfluenceTool, JsonSchema
@@ -31,7 +32,7 @@ gui/
   status-text.ts    # Self-contained copy of src/status-text.ts (the GUI sandbox cannot load ../src)
   tsconfig.json     # GUI typecheck config (extends the plugin's gui-experimental base)
 tests/
-  *.test.ts         # unit tests for config, format, client, tools, rpc, tui and the adapter
+  *.test.ts         # unit tests for config, format, files, client, tools, rpc, tui and the adapter
   helpers.ts        # fake client/deps for tool tests
 ```
 
@@ -108,7 +109,8 @@ dependencies and a per-call `ToolCall`; they never import
 |---|---|
 | `CONFLUENCE_URL` | `http(s)` base URL; trailing slashes removed; context path allowed; no query/hash/credentials |
 | `CONFLUENCE_TOKEN` | Personal Access Token |
-| `CONFLUENCE_READONLY` | `1` blocks Confluence mutations |
+| `CONFLUENCE_READONLY` | `1`/`true`/`yes`/`on` blocks Confluence mutations |
+| `CONFLUENCE_MAX_TRANSFER_MB` | upload/download size cap in MiB (default 50; rejected if not a positive number) |
 
 Process environment values take precedence over the env-loader map; empty env
 values fall back to the loader. Errors name the missing or invalid key, never
@@ -132,8 +134,20 @@ the token value.
   - `assertWritable` checks `CONFLUENCE_READONLY` before requests or file reads;
   - `confirmAction` requires the permission prompt and throws on cancel;
   - `guardedWrite` combines both and sends with the call signal.
-- `CONFLUENCE_READONLY=1` blocks Confluence mutations (including raw API) but
-  not local downloads, which still require the permission prompt.
+- The client never follows redirects (`redirect: "manual"`), so a `3xx` cannot
+  forward the bearer token to another host; it extracts `message` or
+  `errorMessages` from JSON error bodies, and a `409` gets a concurrent-edit
+  hint.
+- Idempotent methods (`GET`/`HEAD`/`OPTIONS`) retry up to twice on `429`/`503`
+  with `Retry-After` or capped exponential backoff; writes are sent once.
+- `CONFLUENCE_MAX_TRANSFER_MB` (config `maxTransferBytes`) caps uploads and
+  downloads. Uploads check `statSize` before the prompt and re-check the bytes
+  after reading; downloads check `Content-Length` and count streamed bytes.
+- `writeFileAtomic` writes to a sibling temp file and renames it, so a failed
+  download never leaves a truncated target.
+- `CONFLUENCE_READONLY=1` (also `true`/`yes`/`on`) blocks Confluence mutations
+  (including raw API) but not local downloads, which still require the
+  permission prompt.
 - `confluence_download_attachment` writes a local path, so it asserts the
   permission too; `confluence_upload_attachment` asserts before reading the
   first file and confirms each file individually.
@@ -150,7 +164,9 @@ the token value.
   mapped to an error naming the method and path.
 - File I/O is asynchronous; `AbortSignal` reaches `fetch` for JSON, multipart
   and binary requests.
-- Attachments are read fully into memory (no chunked upload).
+- Attachments are read fully into memory within the transfer limit
+  (`CONFLUENCE_MAX_TRANSFER_MB`, default 50 MiB) and are always written
+  atomically, so no chunked upload/resume exists.
 
 ## Testing
 
